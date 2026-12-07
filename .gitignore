@@ -7,3 +7,13 @@ references:/
 .env
 .env.*
 !.env.example
+
+# Classroom PDFs and local credentials
+*.pdf
+credentials.json
+credentials.local.json
+service-account*.json
+*-service-account.json
+*.pem
+*.key
+.npmrc
