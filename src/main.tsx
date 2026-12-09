@@ -27,7 +27,7 @@ import { defaultOutfit, hasWardrobe } from './outfits'
 import { campaign, capacity, count, current, furniture, level, overhead, place, status, trade, unitCost, type Career, type Difficulty, type Item, type ItemKind, type Mode } from './engine'
 import { topics, type Scenario, type Topic } from './curriculum'
 import { useCareer, validCareer } from './store'
-import { soundtrack, tone } from './audio'
+import { saveIdleMusic, setIdleMusicVolume, soundtrack, tone } from './audio'
 import './style.css'
 
 const icons:Record<string,string>={
@@ -142,7 +142,8 @@ function App({openParty}:{openParty:()=>void}){
  const start=(next:Mode,nextPath?:Path)=>{setMode(next);setPath(nextPath);setSlotIndex(Math.max(0,store.slots.findIndex(s=>!s)));setConfirm(false);setName('');setBrand('Yeezy');open('new')}
  const objective=()=>open(scene?'objective':'finance')
  const computer=()=>{setComputerFocus(true);tone(480,config.effects*.1,.24);open('computer')}
- useEffect(()=>{try{localStorage.setItem('empire-settings',JSON.stringify(config))}catch{/* Settings are still usable for the session. */}return soundtrack(config,Boolean(game))},[config,Boolean(game)])
+ useEffect(()=>{try{localStorage.setItem('empire-settings',JSON.stringify(config))}catch{/* Settings are still usable for the session. */}setIdleMusicVolume(config.music)},[config])
+ useEffect(soundtrack,[])
  useEffect(()=>{
   const key=(e:KeyboardEvent)=>{
    if(e.key==='Escape'&&!panel){setPlacement(null);setPicked(null)}
@@ -294,6 +295,10 @@ function App({openParty}:{openParty:()=>void}){
      const value=event.target.value
      if(isConcertExperience(value))setConfig(c=>({...c,concertExperience:value}))
     }}>{Object.entries(concertExperiences).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
+    <label className="field">Idle music file<input type="file" accept="audio/*,.mp3,.m4a" onChange={event=>{
+     const file=event.currentTarget.files?.[0]
+     if(file)void saveIdleMusic(file).then(()=>setMessage('Idle music saved in this browser.')).catch(()=>setMessage('This browser could not save the idle track.'))
+    }}/></label>
     {(['music','effects','ambience'] as const).map(k=><label className="field volume" key={k}>{k}<input type="range" min="0" max="1" step=".01" value={config[k]} onChange={e=>{const value=+e.target.value;setConfig(c=>({...c,[k]:value}));tone(260,value*.06)}}/><span>{Math.round(config[k]*100)}%</span></label>)}
     {game&&<label className="field">Camera vertical offset<input type="range" min="-.8" max=".8" step=".1" value={pan} onChange={e=>setPan(+e.target.value)}/></label>}
     <div className="inline settings-actions"><button onClick={()=>{const action=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();if(action)void action.catch(()=>setMessage('Fullscreen is unavailable in this browser.'));else setMessage('Fullscreen is unavailable in this browser.')}}>Toggle fullscreen</button>{game&&<><button onClick={exportGame}>Export save</button><button onClick={goHome}>Main menu</button></>}</div></>}
