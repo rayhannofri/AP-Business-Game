@@ -1,4 +1,4 @@
-import { competitorSnapshot } from './market'
+import { marketProfile } from './market'
 import { SocialFeed } from './ExpansionViews'
 import { ShoeDesigner } from './ShoeDesigner'
 import { ConcertHistory } from './ConcertVenue'
@@ -37,12 +37,12 @@ export function BusinessOS({game,scene,onUpdate,onBrief,onSound,onBusinessUpdate
  const [formula,setFormula]=useState(formulaItems[0].id)
  const [calcResult,setCalcResult]=useState('')
  const [calcSession,setCalcSession]=useState(0)
- const canPlan=game.expansion?.endless||game.run?.phase==='decision'&&!game.run.studyOnly
+ const canPlan=game.mode==='sandbox'||game.expansion?.endless||game.run?.phase==='decision'&&!game.run.studyOnly
  const select=(next:App|null)=>{setApp(next);setNotice('');onSound()}
  const update=(f:(x:Office)=>Office,message:string)=>{onUpdate(f);setNotice(message);onSound()}
  const options=<>{keys.map(k=><option key={k} value={k}>{productName(office,k)}</option>)}</>
  const adRow=office.ads.at(-1)
- const competitor={...rivals[rival],...competitorSnapshot(rival,game.week)}
+ const competitor={...rivals[rival],...marketProfile(game,rival)}
  const research=office.research
  const query=question(formula,false,game.week)
  return <section className="business-os">
@@ -66,7 +66,7 @@ export function BusinessOS({game,scene,onUpdate,onBrief,onSound,onBusinessUpdate
     {app==='Competitor Research'&&<>
      <p className="muted">Fictional simulation data. Prices, products, positioning and demand are illustrative.</p>
      <label className="field">Competitor<select aria-label="Competitor" value={rival} onChange={e=>setRival(e.target.value as keyof typeof rivals)}>{Object.keys(rivals).map(k=><option key={k}>{k}</option>)}</select></label>
-     <dl className="os-list">{Object.entries({Owner:competitor.owner,Product:competitor.product,'Simulated price':money(competitor.price),Positioning:competitor.position,'Target buyers':competitor.buyers,Demand:competitor.demand,'Buyer interest index':competitor.buyerInterest,'Product quality':competitor.quality,Locations:competitor.stores,'Campaign active':competitor.campaign?'Yes':'No','Competitive advantage':competitor.strength,Weakness:competitor.weak}).map(([key,value])=><div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
+     <dl className="os-list">{Object.entries({Owner:competitor.owner,Product:competitor.product,'Simulated price':money(competitor.price),Positioning:competitor.position,'Target buyers':competitor.buyers,Demand:competitor.demand,'Latest units sold':competitor.sold,'District market share':competitor.share===null?'—':competitor.share.toFixed(1)+'%','Your market share':competitor.playerShare===null?'—':competitor.playerShare.toFixed(1)+'%','Product quality':competitor.quality,Locations:competitor.stores,'Campaign active':competitor.campaign?'Yes':'No','Competitive advantage':competitor.strength,Weakness:competitor.weak}).map(([key,value])=><div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
      <button onClick={()=>update(x=>({...x,competitor:rival}),'Benchmark saved to this week’s business brief.')}>Save benchmark to brief</button>
     </>}
     {app==='Product Manager'&&<ShoeDesigner game={game} canPlan={Boolean(canPlan)} onSave={update}/>}

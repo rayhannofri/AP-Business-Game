@@ -1,4 +1,4 @@
-import { marketWeek, rivalPressure } from './market.ts'
+import { marketWeek, rivalPressure, tradeMarket, type RivalMarket } from './market.ts'
 import { payroll, teamFit, teamOutput, teamService, type Team, type Post } from './operations.ts'
 import type { Expansion } from './expansion.ts'
 import { designCost, materials, packaging, productReady } from './design.ts'
@@ -29,7 +29,7 @@ export type Item = { id:number; kind:ItemKind; x:number; z:number; turn:number; 
 export type Ledger = { revenue:number; cogs:number; overhead:number; marketing:number; production:number; profit:number; sold:number; made:number; startCash:number; endCash:number; price:number; reach:number; consideration:number; loyal:number; acquired:number; unfilled?:number; unitProductionCost?:number; product?:import('./office.ts').Product; launch?:boolean; launchName?:string; remainingStock?:number }
 export interface Career {
  name:string; mode:Mode; difficulty:Difficulty; week:number; index:number; cash:number; stock:number; trust:number; quality:number; pending:number; price:number; morale:number;
- items:Item[]; nextId:number; history:Ledger[]; mastery:Partial<Record<Topic,{ applied:number; attempts:number }>>; last:string; expanded:boolean; staff:number; wall:string; floor:string; frq?:string; learning?:Learning; run?:Run; study?:Study; office?:Office; concerts?:Concert[]; city?:CitySave; expansion?:Expansion; team?:Team; posts?:Post[]
+ items:Item[]; nextId:number; history:Ledger[]; mastery:Partial<Record<Topic,{ applied:number; attempts:number }>>; last:string; expanded:boolean; staff:number; wall:string; floor:string; frq?:string; learning?:Learning; run?:Run; study?:Study; office?:Office; concerts?:Concert[]; city?:CitySave; expansion?:Expansion; team?:Team; posts?:Post[]; rivalMarket?:RivalMarket
 }
 export const unitCost = 65
 export const newCareer = (mode:Mode, difficulty:Difficulty, name:string):Career => ({
@@ -43,14 +43,14 @@ export const capacity = (s:Career) => (s.expanded?170:100)+40*count(s,'shelf')+5
 export const level = (s:Career) => Math.min(5, 1+Math.floor(s.history.reduce((sum,l)=>sum+Math.max(0,l.profit),0)/2200))
 export const branchOverhead=450
 export const branchReach=26
-export const overhead = (s:Career) => ({Learning:360, Standard:520, Expert:620}[s.difficulty])+payroll(s)+(s.expanded?240:0)+(s.city?.branch?branchOverhead:0)+(s.expansion?.branches??0)*branchOverhead
+export const overhead = (s:Career) => ({Learning:360, Standard:520, Expert:620}[s.difficulty])+payroll(s)+(s.expanded&&!s.city?.ownedAnnex?240:0)+(s.city?.branch?branchOverhead:0)+(s.expansion?.branches??0)*branchOverhead
 export const status = (s:Career) => s.cash<0 && s.cash+s.stock*40<overhead(s) ? 'failed' : s.cash<overhead(s) ? 'at risk' : 'open'
 const clamp = (n:number) => Math.max(0,Math.min(100,n))
 export function trade(s:Career, option:number, scene=current(s) as Scenario|undefined):Career {
  const pick=scene?.choices[option]
  if (status(s)==='failed' || (scene && !pick)) return s
  const c=pick?.change ?? {batch:38}
- const office=s.run?s.office:undefined
+ const office=s.run||s.mode==='sandbox'?s.office:undefined
  const product=office?(productReady(office,office.product,s.week)?office.product:office.launched.find(id=>productReady(office,id,s.week))??'runner'):'runner'
  const plannedProduct=office?.product===product
  const design=office?.designs?.[product]
@@ -100,7 +100,7 @@ export function trade(s:Career, option:number, scene=current(s) as Scenario|unde
  const prior=scene && s.mastery[scene.topic]
  return {...s,...(nextOffice?{office:nextOffice}:{}),week:s.week+(s.run&&!s.expansion?.endless?0:1),index:s.index+(scene?1:0),price,cash,stock:s.stock+made-sold,quality,trust,pending:c.delayed??0,
   mastery:scene?{...s.mastery,[scene.topic]:{applied:(prior?.applied??0)+(c.evidence?1:0),attempts:(prior?.attempts??0)+1}}:s.mastery,
-  history:[...s.history,ledger],last:pick?.note??'The studio fulfilled this week’s orders at the current price.'}
+  rivalMarket:tradeMarket(s,sold),history:[...s.history,ledger],last:pick?.note??'The studio fulfilled this week’s orders at the current price.'}
 }
 const fixtures = new Set(['1,0','2,0','3,0','5,0','6,0','0,2','0,3','0,4','1,4','6,3','6,4','3,3','4,3','3,4','4,4'])
 export function canPlace(s:Career,x:number,z:number,id?:number) {

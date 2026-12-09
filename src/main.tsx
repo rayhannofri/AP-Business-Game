@@ -209,7 +209,7 @@ function App({openParty}:{openParty:()=>void}){
    <small className="unofficial">Unofficial educational simulation</small>
   </aside>:null}
   <section className="viewport" aria-label={game?'Interactive studio diorama':'Animated business district'}>
-   <div className="scene"><Studio game={game??undefined} quality={config.quality} night={!game||config.night} zoom={game?zoom:1.18} angle={angle} pan={pan} goal={objective} placing={placement} onPlace={fit} onPick={setPicked} board={Boolean(panel)} outfit={slot?.outfit} rackHover={rackHover} onRackHover={setRackHover} onWardrobe={()=>{setRackHover(false);open('wardrobe')}} onComputer={run?computer:undefined} onManage={area=>{if(area==='music')window.dispatchEvent(new Event('empire-open-music-library'));else open(area)}} computerFocus={computerFocus}/></div>
+   <div className="scene"><Studio game={game??undefined} quality={config.quality} night={!game||config.night} zoom={game?zoom:1.18} angle={angle} pan={pan} goal={objective} placing={placement} onPlace={fit} onPick={setPicked} board={Boolean(panel)} outfit={slot?.outfit} rackHover={rackHover} onRackHover={setRackHover} onWardrobe={()=>{setRackHover(false);open('wardrobe')}} onComputer={game?computer:undefined} onManage={area=>{if(area==='music')window.dispatchEvent(new Event('empire-open-music-library'));else open(area)}} computerFocus={computerFocus}/></div>
    {game?<><div className="location"><span className="location-icon"><Icon name="shirt" size={22}/></span><div><small>LEVEL {level(game)} · {game.expanded?'EXPANDED STUDIO':'FOUNDER WORKSPACE'}</small><h1>{game.name} Design Studio</h1></div></div>
    <div className="camera" aria-label="Camera controls">
     <button title="Zoom in" aria-label="Zoom in" onClick={()=>setZoom(z=>Math.min(1.65,z+.16))}><Icon name="plus"/></button><button title="Zoom out" aria-label="Zoom out" onClick={()=>setZoom(z=>Math.max(.65,z-.16))}><Icon name="minus"/></button>
@@ -217,7 +217,7 @@ function App({openParty}:{openParty:()=>void}){
     <button title="Switch lighting" aria-label="Switch lighting" onClick={()=>setConfig(c=>({...c,night:!c.night}))}><Icon name="sun"/></button>
     <button title="Reset camera" aria-label="Reset camera" onClick={resetView}><Icon name="expand"/></button>
    </div>
-   {run&&!placement&&<button className="computer-prompt" onClick={computer}>Open BusinessOS</button>}
+   {!placement&&<button className="computer-prompt" onClick={computer}>Open BusinessOS</button>}
    {hasWardrobe(game)&&!placement&&<button className={`rack-prompt${rackHover?' rack-prompt-lit':''}`} onMouseEnter={()=>setRackHover(true)} onMouseLeave={()=>setRackHover(false)} onFocus={()=>setRackHover(true)} onBlur={()=>setRackHover(false)} onClick={()=>{setRackHover(false);open('wardrobe')}}><Icon name="shirt" size={17}/> Change Outfit</button>}
    {placement&&<div className="placement"><strong>{furniture[placement.kind].name}</strong><span>Choose an open tile</span><button onClick={()=>setPlacement(p=>p&&({...p,turn:(p.turn+1)%4}))}>Rotate</button><button onClick={()=>setPlacement(null)}>Cancel</button></div>}
    {picked&&!placement&&<div className="placement"><strong>{furniture[picked.kind].name}</strong><button onClick={()=>{setPlacement({kind:picked.kind,turn:picked.turn,id:picked.id});setPicked(null)}}>Move</button><button onClick={()=>{store.update(s=>({...s,items:s.items.map(i=>i.id===picked.id?{...i,stored:true}:i)}));setPicked(null)}}>Store</button><button aria-label="Dismiss equipment controls" onClick={()=>setPicked(null)}><Icon name="x"/></button></div>}

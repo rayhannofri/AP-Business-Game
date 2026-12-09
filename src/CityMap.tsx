@@ -1,4 +1,4 @@
-import { competitorSnapshot } from './market'
+import { marketProfile } from './market'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { businessStage, stageNames } from './business-story'
 import { cityOf, cityPrices, credit, districts, locations, unlocked, type CityAction, type District, type Location } from './city'
@@ -114,7 +114,13 @@ export function CityMap({game,night,onAction,onStudio,onConcert,onShop}:{game:Ca
    if(event.key==='ArrowLeft'||event.key==='ArrowRight'){
     event.preventDefault()
     setLocation(null);setStatus('')
-    setTarget(p=>Math.max(13,Math.min(width-13,p+(event.key==='ArrowLeft'?-18:18))))
+    const direction=event.key==='ArrowLeft'?-1:1
+    const next=districts[districts.findIndex(item=>item.id===area)+direction]
+    if(next&&unlocked(game,next.id)&&((direction<0&&position.current<22)||(direction>0&&position.current>width-22))){
+     setArea(next.id)
+     position.current=direction>0?14:width-14
+     setTarget(position.current)
+    }else setTarget(p=>Math.max(13,Math.min(width-13,p+direction*18)))
    }
    if(event.key==='Enter'&&event.target===document.activeElement&&event.target instanceof HTMLElement&&event.target.classList.contains('city-walk')){
     event.preventDefault()
@@ -124,11 +130,11 @@ export function CityMap({game,night,onAction,onStudio,onConcert,onShop}:{game:Ca
   }
   window.addEventListener('keydown',arrows)
   return ()=>window.removeEventListener('keydown',arrows)
- },[available])
+ },[available,area,game])
  const run=(action:CityAction,message:string)=>setStatus(onAction(action)?message:'This option is unavailable right now. Check the requirements above.')
  const afterDark=night||game.week%2===0
  const crowd=game.week%3===0?'Rain':afterDark?'Clear night':'Clear day'
- const rival=competitorSnapshot('Adidas',game.week)
+ const rival=marketProfile(game,'Adidas')
  const rivalPrice=rival.price
  return <div className="city-map">
   <header className="city-heading"><div><small>WEEK {game.week} · {crowd}</small><h3>{district.name}</h3></div><span>{stageNames[stage-1]}</span></header>
@@ -141,7 +147,7 @@ export function CityMap({game,night,onAction,onStudio,onConcert,onShop}:{game:Ca
   </div>
   <nav className="city-destinations" aria-label="Buildings on this street">{available.map(([id,shop],i)=>
    <button key={id} aria-pressed={location===id} onClick={()=>go(id,i)}>{shop.name}</button>)}</nav>
-  <small className="city-guide">Use ← and → on the street, then Enter near a door. You can also select a building to walk there.</small>
+  <small className="city-guide">Use ← and → on the street. Walk past either edge to visit the next open district. Press Enter near a door. You can also select a building to walk there.</small>
   {location&&<section className="city-service" aria-label={locations[location].name}>
    <h4>{location==='corporate'&&city.branch?`${game.name} · Glass Mile branch`:locations[location].name}</h4>
    {location==='studio'&&<><p>Your headquarters, inventory and BusinessOS are inside.</p><button className="gold" onClick={onStudio}>Enter studio</button></>}
@@ -173,13 +179,15 @@ export function CityMap({game,night,onAction,onStudio,onConcert,onShop}:{game:Ca
    {location==='agency'&&<>
     <p><strong>Nico</strong> · “Book a local campaign for the current product. The budget is charged when the product trades and feeds into reach and consideration.”</p>
     <label className="field">Campaign budget<input type="number" min={1} max={2000} value={budget} onChange={e=>setBudget(+e.target.value)}/></label>
-    <button disabled={!game.run||Boolean(officeOf(game).planned)||!Number.isInteger(budget)||budget<1||budget>Math.min(2000,game.cash)}
+    <button disabled={!game.run&&game.mode!=='sandbox'||Boolean(officeOf(game).planned)||!Number.isInteger(budget)||budget<1||budget>Math.min(2000,game.cash)}
      onClick={()=>run({type:'campaign',ad:{product:officeOf(game).product,budget,channel:'Retail display',audience:'Commuters',cta:`Visit ${game.name} this week`}},'Campaign queued. Manage it or cancel it in BusinessOS.')}>Book a retail display</button>
     {officeOf(game).planned&&<p>{products[officeOf(game).planned!.product].name} already has a campaign queued.</p>}
    </>}
    {location==='properties'&&<>
     <p><strong>Vera</strong> · “The adjoining unit adds floor space and 70 stock capacity. It costs {money(cityPrices.expand)} plus {money(240)} in weekly overhead.”</p>
     <button disabled={game.expanded||stage<2||game.cash<cityPrices.expand} onClick={()=>run({type:'expand'},'The annex is ready. Your studio floor plan has expanded.')}>{game.expanded?'Annex already leased':'Lease studio annex'}</button>
+    {!city.ownedAnnex&&<button disabled={stage<2||game.cash<(game.expanded?2400:5200)} onClick={()=>run({type:'purchase'},'The annex is now owned. Weekly annex rent has ended.')}>Purchase annex · {money(game.expanded?2400:5200)}</button>}
+    {city.ownedAnnex&&<p>Owned annex · No weekly rent for the adjoining unit.</p>}
     {!game.expanded&&stage<2&&<p>Available once the business reaches Small business stage.</p>}
    </>}
    {location==='convention'&&<>
@@ -188,6 +196,8 @@ export function CityMap({game,night,onAction,onStudio,onConcert,onShop}:{game:Ca
      onClick={()=>run({type:'exhibit'},'Trade show complete. Buyer interest and reputation have increased.')}>Exhibit at the trade show</button>
    </>}
    {location==='corporate'&&<>
+    <p>Growth financing · Receive $5,000 now and repay $5,500 through First City Bank.</p>
+    <button disabled={city.invested||city.debt>0} onClick={()=>run({type:'investment'},'Growth funding deposited. Repay the balance at First City Bank.')}>Accept growth financing</button>
     <p><strong>Owen</strong> · “A branch on Glass Mile adds {branchReach} reach each trading week. Opening costs {money(cityPrices.branch)} and adds {money(branchOverhead)} to weekly overhead.”</p>
     <p>Cash needed to open with one week of overhead · {money(cityPrices.branch+overhead(game)+branchOverhead)}</p>
     <button disabled={city.branch||game.cash<cityPrices.branch+overhead(game)+branchOverhead}

@@ -24,9 +24,9 @@ export const locations = {
 } as const satisfies Record<string,{name:string;district:District;color:string;sign:string}>
 export type Location = keyof typeof locations
 type Transaction = {kind:CityAction['type'];week:number;cash:number;quantity?:number}
-export type CitySave = {debt:number;branch:boolean;transactions:Transaction[]}
+export type CitySave = {debt:number;branch:boolean;ownedAnnex?:true;invested?:true;transactions:Transaction[]}
 export type CityAction =
- | {type:'borrow'|'repay'|'expand'|'exhibit'|'branch'|'benchmark'}
+ | {type:'borrow'|'repay'|'expand'|'exhibit'|'branch'|'benchmark'|'investment'|'purchase'}
  | {type:'stock';quantity:number}
  | {type:'campaign';ad:Ad}
 
@@ -66,10 +66,14 @@ export function cityAction(game:Career,action:CityAction):Career {
    return used('benchmark')?game:record(0,{pending:game.pending+4})
   case 'campaign': {
    const ad=action.ad
-   if(!game.run||office.planned||!channels.includes(ad.channel)||!audiences.includes(ad.audience)||!office.launched.includes(ad.product)||!Number.isSafeInteger(ad.budget)||ad.budget<1||
+   if(!game.run&&game.mode!=='sandbox'||office.planned||!channels.includes(ad.channel)||!audiences.includes(ad.audience)||!office.launched.includes(ad.product)||!Number.isSafeInteger(ad.budget)||ad.budget<1||
       ad.budget>Math.min(2000,game.cash)||!ad.cta.trim()||ad.cta.length>70)return game
    return record(0,{office:{...office,planned:ad}})
   }
+  case 'investment':
+   return city.invested||city.debt||!unlocked(game,'corporate')?game:record(5000,{}, {debt:5500,invested:true})
+  case 'purchase':
+   return city.ownedAnnex||businessStage(game)<2?game:record(game.expanded?-2400:-5200,{expanded:true},{ownedAnnex:true})
   case 'expand':
    return game.expanded||businessStage(game)<2?game:record(-cityPrices.expand,{expanded:true})
   case 'exhibit':
@@ -80,13 +84,13 @@ export function cityAction(game:Career,action:CityAction):Career {
  }
 }
 
-const kinds=new Set(['borrow','repay','stock','benchmark','campaign','expand','exhibit','branch'])
+const kinds=new Set(['borrow','repay','stock','benchmark','campaign','expand','exhibit','branch','purchase','investment'])
 export function validCity(value:unknown):boolean{
  if(value===undefined)return true
  if(!value||typeof value!=='object')return false
  const city=value as CitySave
- return Number.isSafeInteger(city.debt)&&city.debt>=0&&city.debt<=credit.repayment
-  &&typeof city.branch==='boolean'&&Array.isArray(city.transactions)
+ return Number.isSafeInteger(city.debt)&&city.debt>=0&&city.debt<=(city.invested?5500:credit.repayment)
+  &&(city.ownedAnnex===undefined||city.ownedAnnex===true)&&(city.invested===undefined||city.invested===true)&&typeof city.branch==='boolean'&&Array.isArray(city.transactions)
   &&city.transactions.every(tx=>tx&&kinds.has(tx.kind)&&Number.isSafeInteger(tx.week)&&tx.week>=1
    &&Number.isSafeInteger(tx.cash)&&(tx.quantity===undefined||Number.isSafeInteger(tx.quantity)&&tx.quantity>0&&tx.quantity<=30))
 }

@@ -1,3 +1,4 @@
+import { validRivalMarket } from './market.ts'
 import { validPosts, validTeam } from './operations.ts'
 import { recordAchievements, validExpansion } from './expansion.ts'
 import { validCity } from './city.ts'
@@ -39,7 +40,7 @@ export function validCareer(v:unknown):v is Career {
  && Array.isArray(s.items)&&s.items.length<=100&&s.items.every(i=>i&&Object.hasOwn(furniture,i.kind)&&[i.id,i.x,i.z,i.turn].every(Number.isSafeInteger)&&i.x>=0&&i.x<9&&i.z>=0&&i.z<6)
  && Array.isArray(s.history)&&s.history.every(l=>l&&ledgerFields.every(k=>Number.isFinite(l[k])))
  && !!s.mastery && typeof s.mastery==='object' && Object.entries(s.mastery).every(([id,m])=>Object.hasOwn(topics,id)&&m&&Number.isSafeInteger(m.attempts)&&Number.isSafeInteger(m.applied))
- && typeof s.last==='string'&&color(s.floor)&&color(s.wall)&&typeof s.expanded==='boolean'&&(s.frq===undefined||typeof s.frq==='string')&&validLearning(s.learning,s)&&validRun(s.run,s)&&validStudy(s.study)&&validOffice(s.office)&&validConcerts(s)&&validCity(s.city)&&validExpansion(s.expansion,validStudy)&&validTeam(s)&&validPosts(s.posts)
+ && typeof s.last==='string'&&color(s.floor)&&color(s.wall)&&typeof s.expanded==='boolean'&&(s.frq===undefined||typeof s.frq==='string')&&validLearning(s.learning,s)&&validRun(s.run,s)&&validStudy(s.study)&&validOffice(s.office)&&validConcerts(s)&&validCity(s.city)&&validExpansion(s.expansion,validStudy)&&validTeam(s)&&validPosts(s.posts)&&validRivalMarket(s.rivalMarket)
 }
 interface Store {
  slots:(Slot|null)[]; active:number|null; saveError:boolean

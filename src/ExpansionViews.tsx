@@ -1,6 +1,6 @@
-import { competitorSnapshot, rivals } from './market'
+import { marketProfile, rivals } from './market'
 import { BusinessCinematic } from './Studio'
-import { applicants, creators, hireApplicant, payroll, people, publish, updateEmployee, type Applicant, type Creator, type Post, type Role } from './operations'
+import { applicants, creators, employeeRequest, hireApplicant, payroll, people, publish, resolveEmployeeRequest, updateEmployee, type Applicant, type Creator, type Post, type Role } from './operations'
 import { officeOf, productName, type Product } from './office'
 import { useEffect, useState } from 'react'
 import { CaseStudy } from './CampaignViews'
@@ -110,6 +110,9 @@ export function TeamOffice({game,onUpdate}:{game:Career;onUpdate:(update:(game:C
    <label> Weekly wage <select value={employee.wage} onChange={event=>{const wage=+event.target.value;onUpdate(g=>updateEmployee(g,employee.id,{wage}))}}>
     {[200,225,250,300,350,400,450,500].map(wage=><option key={wage}>{wage}</option>)}</select></label>
    <p>Training {employee.training}/3 · {employee.role==='Production'?'+ '+(4+employee.training)+' weekly production capacity':employee.role==='Marketing'?'+ '+(3+employee.training)+' campaign relevance':'+1 reputation per trading week'}</p>
+   {(()=>{const request=employeeRequest(employee,game);return request&&<section className="card"><strong>Team request</strong><p>{request.text}</p>
+    <button disabled={game.cash<request.cost} onClick={()=>onUpdate(g=>resolveEmployeeRequest(g,employee.id,true))}>Approve · ${request.cost}</button>
+    <button onClick={()=>onUpdate(g=>resolveEmployeeRequest(g,employee.id,false))}>Decline for this week</button></section>})()}
    <div className="city-destinations">
     <button disabled={employee.training>=3||game.cash<180} onClick={()=>onUpdate(g=>updateEmployee(g,employee.id,'train'))}>Train · $180</button>
     <button disabled={employee.lead||employee.training<2} onClick={()=>onUpdate(g=>updateEmployee(g,employee.id,'promote'))}>Promote to team lead</button>
@@ -128,7 +131,7 @@ export function SocialFeed({game,onUpdate,onAds}:{game:Career;onUpdate:(update:(
  const [audience,setAudience]=useState('Collectors')
  const [creator,setCreator]=useState<Creator|''>('')
  const sponsor=creator?creators[creator]:undefined
- const competitors=(Object.keys(rivals) as (keyof typeof rivals)[]).map(id=>({id,...competitorSnapshot(id,game.week)}))
+ const competitors=(Object.keys(rivals) as (keyof typeof rivals)[]).map(id=>({id,...marketProfile(game,id)}))
  const trending=[...competitors].sort((a,b)=>b.buyerInterest-a.buyerInterest)[0]
  const posts=game.posts??[]
  return <section className="expansion-view">
@@ -162,6 +165,12 @@ export function StoryArchive({game}: {game:Career}){
   {title:'The keys to the studio',text:'Maya meets you outside the studio. Your first lease gives you room to test an idea and start trading.',available:true,type:'average' as const},
   {title:'First sale',text:first?`The first trading week sold ${first.sold} units. Check the cost of those units before committing the sales cash to another run.`:'',available:Boolean(first),type:'average' as const},
   {title:'First showcase',text:'Your custom product reached the sales floor. The weekly report records actual output, sales and revenue.',available:Boolean(launch),type:launch&&launch.sold>=25?'successful' as const:'average' as const},
+  {title:'Meet the competition',text:'Dev puts his latest range in the window. Compare his prices with your own before funding the next run.',available:Boolean(game.city?.transactions.some(tx=>tx.kind==='benchmark')),type:'average' as const},
+  {title:'A team lead steps up',text:'Your staff can share responsibility for the next trading week. Check assignments and wages before expanding production.',available:people(game).some(employee=>employee.lead),type:'average' as const},
+  {title:'Growth financing',text:'The funding is in your account. Reserve enough cash to repay the balance before opening another location.',available:Boolean(game.city?.invested),type:'average' as const},
+  {title:'A week in the red',text:'Cash is tight after a loss. Review spending and inventory before the next production run.',available:game.history.some(row=>row.profit<0),type:'failed' as const},
+  {title:'Corporate headquarters',text:'The company now operates five stores. The team gathers at headquarters to review the cost of national expansion.',available:collectibleAwards(game).includes('stores'),type:'successful' as const},
+  {title:'Graduation night',text:'Both units are complete. The team celebrates the work behind the business and the learning behind its decisions.',available:hasGraduated(game),type:'successful' as const},
   {title:'The second location',text:'Your Glass Mile branch is open. It expands audience reach and adds weekly overhead.',available:Boolean(game.city?.branch),type:'successful' as const},
   {title:'The recovery',text:'The team rebuilt the cash reserve and returned to profitable trading after a difficult week.',available:collectibleAwards(game).includes('recovery'),type:'successful' as const},
  ].filter(event=>event.available)

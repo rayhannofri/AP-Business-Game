@@ -224,6 +224,13 @@ function Room({game,goal,placing,onPlace,onPick,board,angle,outfit,rackHover,onR
    <Box p={[0,0,0]} s={[.12,.07,.10]} c="#987151"/><Box p={[0,.085,0]} s={[.075,.13,.06]} c="#e2ba77" glow/>
   </group>)}</group>
  </Clickable>}
+ <group name="Office bookshelf and city window" position={[xx(4),0,-2.78]}>
+  <Box p={[0,1.85,0]} s={[1.18,.69,.1]} c="#b28a68"/><Box p={[0,1.85,.06]} s={[1.04,.55,.04]} c="#728c8b"/>
+  {[.09,.19,.26,.14].map((height,i)=><Box key={i} p={[-.39+i*.24,1.59+height/2,.09]} s={[.18,height,.045]} c="#506169"/>)}
+  <Box p={[0,1.85,.122]} s={[.04,.56,.025]} c="#e3c298"/>
+  <Box p={[0,.63,.08]} s={[1,.09,.32]} c="#88654f"/>
+  {['#d0ac78','#9b6d6e','#758f78','#b294b9'].map((color,i)=><Box key={color} p={[-.35+i*.19,.77,.095]} s={[.135,.21,.18]} c={color}/>)}
+ </group>
  <Plant p={[xx(0),0,-2.57]}/>
  <Character p={[1.38,0,-1.47]} jacket="#b17657" skin="#bc8564" hair="#392e2b" action={goal} seed={1}/>
  <group ref={actor} position={pos}>
