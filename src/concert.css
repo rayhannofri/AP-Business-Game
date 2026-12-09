@@ -20,3 +20,13 @@
 .concert-receipt h4{color:#edd19c;font-size:1.2rem;margin:.2rem 0}
 .concert-pulse{width:1rem;height:1rem;border-radius:50%;background:#eaa6ce}
 @media(max-width:600px){.concert-plan{grid-template-columns:1fr}}
+
+.concert-controls{gap:.35rem;padding:.45rem;border:1px solid #694a68;background:#2c2035}
+.concert-controls button{min-height:32px;padding:.32rem .55rem}
+.concert-controls label{display:flex;align-items:center;gap:.35rem;font-size:.8rem}
+.concert-controls input{width:82px;accent-color:#e496bf}
+.concert-milestone{display:grid;gap:.5rem;border:1px solid #ba86a7;padding:.75rem;background:#2c2035}
+.concert-milestone h4,.concert-milestone p{margin:0}
+.concert-milestone h4{color:#ffdc9a}
+.concert-controls{position:sticky;top:0;z-index:2}
+.concert-plan>button:last-child{grid-column:1/-1}

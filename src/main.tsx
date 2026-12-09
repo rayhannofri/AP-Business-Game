@@ -7,7 +7,7 @@ import { CityMap } from './CityMap'
 import { inventoryCosts } from './office'
 import { cityAction, cityOf } from './city'
 import { ConcertVenue } from './ConcertVenue'
-import { finishConcert, type ConcertPlan } from './concert'
+import { concertExperiences, finishConcert, isConcertExperience, type ConcertExperience, type ConcertPlan, type VenueId } from './concert'
 import { businessStage, recovered, stageNames } from './business-story'
 import { MusicDock, MusicPlayer } from './MusicPlayer'
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
@@ -39,9 +39,13 @@ const percent=(n:number)=>`${n.toFixed(1)}%`
 const modeNames={career:'Full Career',unit1:'Unit 1 · Build a business',unit2:'Unit 2 · Grow a business',sandbox:'Custom Business'}
 type Panel='objective'|'shop'|'inventory'|'finance'|'marketing'|'team'|'library'|'stats'|'settings'|'credits'|'saves'|'new'|'feedback'|'frq'|'wardrobe'|'practice'|'glossary'|'weekly'|'ending'|'study'|'computer'|'opening'|'concert'|'city'|'exam'|'revision'|'trophies'|'phone'|'archive'
 type Placement={kind:ItemKind;turn:number;id?:number}
-const defaults={quality:true,night:false,music:.33,effects:.55,ambience:.22}
+const defaults={quality:true,night:false,music:.33,effects:.55,ambience:.22,concertExperience:'full' as ConcertExperience,concertVolume:.65}
 function settings(){
- try{return {...defaults,...JSON.parse(localStorage.getItem('empire-settings')??'{}')} as typeof defaults}catch{return defaults}
+ try{
+  const saved={...defaults,...JSON.parse(localStorage.getItem('empire-settings')??'{}')} as typeof defaults
+  return {...saved,concertExperience:isConcertExperience(saved.concertExperience)?saved.concertExperience:defaults.concertExperience,
+   concertVolume:typeof saved.concertVolume==='number'&&Number.isFinite(saved.concertVolume)?Math.min(1,Math.max(0,saved.concertVolume)):defaults.concertVolume}
+ }catch{return defaults}
 }
 function Modal({title,tag,onClose,children,locked=false,wide=false}:{title:string;tag?:string;onClose:()=>void;children:ReactNode;locked?:boolean;wide?:boolean}){
  const ref=useRef<HTMLDialogElement>(null)
@@ -104,6 +108,7 @@ function App({openParty}:{openParty:()=>void}){
   const timer=window.setTimeout(()=>setAward(undefined),3800)
   return ()=>window.clearTimeout(timer)
  },[award])
+ const [concertVenue,setConcertVenue]=useState<VenueId>('underpass')
  const [menuPanel,setPanel]=useState<Panel|null>(null)
  const questions=game&&!endless?currentStudy(game):[]
  const decisionReview=game?.mode!=='sandbox'?game?.learning?.pending:undefined
@@ -251,15 +256,17 @@ function App({openParty}:{openParty:()=>void}){
    {panel==='archive'&&game&&<StoryArchive game={game}/>}
    {panel==='trophies'&&game&&<TrophyCabinet game={game}/>}
    {panel==='city'&&game&&<CityMap game={game} night={config.night} onStudio={close}
-    onConcert={()=>open('concert')} onShop={()=>open('shop')} onAction={action=>{
+    onConcert={id=>{setConcertVenue(id);open('concert')}} onShop={()=>open('shop')} onAction={action=>{
      const next=cityAction(game,action)
      if(next===game)return false
      store.update(current=>cityAction(prepare(current),action))
      return true
     }}/>}
-   {panel==='concert'&&game&&hasWardrobe(game)&&<ConcertVenue game={game} initialPhase={required==='ending'?'city':'lobby'} equipped={slot?.outfit??defaultOutfit}
-    onFinish={(week:number,plan:ConcertPlan,engagement:number)=>store.update(s=>{
-     const paid=finishConcert(s,week,plan,engagement)
+   {panel==='concert'&&game&&hasWardrobe(game)&&<ConcertVenue key={concertVenue} venueId={concertVenue} game={game} initialPhase={required==='ending'?'city':'lobby'} equipped={slot?.outfit??defaultOutfit}
+    experience={config.concertExperience} onExperience={value=>setConfig(c=>({...c,concertExperience:value}))}
+    volume={config.concertVolume} onVolume={value=>setConfig(c=>({...c,concertVolume:value}))} effects={config.effects}
+    onFinish={(week:number,plan:ConcertPlan)=>store.update(s=>{
+     const paid=finishConcert(s,week,plan)
      const run=paid.run
      if(paid!==s&&run?.phase==='ending'&&!run.studyOnly&&!unitCovered(run)&&outcome(s)==='failed'&&outcome(paid)!=='failed'){
       return {...paid,run:{...run,phase:'decision'}}
@@ -283,6 +290,10 @@ function App({openParty}:{openParty:()=>void}){
     <label className="field">Import a save into an empty slot<input type="file" accept=".json,application/json" onChange={e=>{const f=e.target.files?.[0];if(f)void importGame(f)}}/></label></>}
    {panel==='credits'&&<><p>Business Empire is an unofficial educational simulation. Brand names identify the playable scenario. The studio, characters, dialogue, artwork and financial data are fictional. No brand endorsement is implied.</p><p>Business concepts are adapted from the supplied classroom materials. The 3D models and synthesized soundtrack were created for this project.</p></>}
    {panel==='settings'&&<><label className="field">Graphics<select value={config.quality?'detail':'performance'} onChange={e=>setConfig(c=>({...c,quality:e.target.value==='detail'}))}><option value="detail">Detail · shadows enabled</option><option value="performance">Performance · reduced resolution</option></select></label>
+    <label className="field">Concert experience<select value={config.concertExperience} onChange={event=>{
+     const value=event.target.value
+     if(isConcertExperience(value))setConfig(c=>({...c,concertExperience:value}))
+    }}>{Object.entries(concertExperiences).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
     {(['music','effects','ambience'] as const).map(k=><label className="field volume" key={k}>{k}<input type="range" min="0" max="1" step=".01" value={config[k]} onChange={e=>{const value=+e.target.value;setConfig(c=>({...c,[k]:value}));tone(260,value*.06)}}/><span>{Math.round(config[k]*100)}%</span></label>)}
     {game&&<label className="field">Camera vertical offset<input type="range" min="-.8" max=".8" step=".1" value={pan} onChange={e=>setPan(+e.target.value)}/></label>}
     <div className="inline settings-actions"><button onClick={()=>{const action=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();if(action)void action.catch(()=>setMessage('Fullscreen is unavailable in this browser.'));else setMessage('Fullscreen is unavailable in this browser.')}}>Toggle fullscreen</button>{game&&<><button onClick={exportGame}>Export save</button><button onClick={goHome}>Main menu</button></>}</div></>}
@@ -344,7 +355,7 @@ function App({openParty}:{openParty:()=>void}){
       {outcome(game)!=='failed'&&<button className="gold" onClick={()=>{store.update(startEndless,false);close()}}>Continue in Endless Mode</button>}
       <button onClick={()=>start('career','plus')}>Start New Game Plus</button>
      </>}
-     {hasWardrobe(game)&&outcome(game)==='failed'&&<button onClick={()=>open('concert')}>Visit The Underpass</button>}
+     {hasWardrobe(game)&&outcome(game)==='failed'&&<button onClick={()=>{setConcertVenue('underpass');open('concert')}}>Visit The Underpass</button>}
      {finalTab!=='summary'&&<button onClick={()=>setFinalTab('summary')}>Business Summary</button>}
      <button onClick={()=>setFinalTab('decisions')}>Review My Decisions</button><button onClick={()=>setFinalTab('weak')}>Revise Weak Topics</button>
      <button onClick={()=>start(run.unit==='1'?'unit1':'unit2')}>Replay Unit</button><button onClick={goHome}>Return to Main Menu</button>

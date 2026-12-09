@@ -60,5 +60,6 @@ export function crowdApplause(){
   volume.gain.value=.22
   source.connect(volume).connect(context.destination)
   source.start()
+  return ()=>{try{source.stop()}catch{/* The sound has already ended. */}}
  }catch{/* The stage remains playable in browsers without Web Audio. */}
 }

@@ -11,8 +11,8 @@ import { formulaItems, question } from './study'
 import { StudyDesk } from './StudyDesk'
 import { topics, type Scenario } from './curriculum'
 
-type App='Marketing Manager'|'Competitor Research'|'Product Manager'|'Market Research'|'Finance'|'Business Email'|'Keywords & Definitions'|'Concert History'|'Market Feed'
-const apps:App[]=['Marketing Manager','Competitor Research','Product Manager','Market Research','Finance','Business Email','Keywords & Definitions','Concert History','Market Feed']
+type App='Marketing Manager'|'Competitor Research'|'Product Manager'|'Market Research'|'Finance'|'Business Email'|'Keywords & Definitions'|'Music Career'|'Market Feed'
+const apps:App[]=['Marketing Manager','Competitor Research','Product Manager','Market Research','Finance','Business Email','Keywords & Definitions','Music Career','Market Feed']
 const symbols=['▥','⌕','◩','▤','$','▱','▧','♪','▥']
 const money=(n:number)=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(n)
 const rivals={
@@ -46,7 +46,7 @@ export function BusinessOS({game,scene,onUpdate,onBrief,onSound,onBusinessUpdate
  const research=office.research
  const query=question(formula,false,game.week)
  return <section className="business-os">
-  <nav className="os-launcher" aria-label="BusinessOS applications">{apps.map((name,i)=>name==='Concert History'&&!hasWardrobe(game)?null:<button key={name} onClick={()=>select(name)} aria-pressed={app===name}><b aria-hidden="true">{symbols[i]}</b>{name}</button>)}</nav>
+  <nav className="os-launcher" aria-label="BusinessOS applications">{apps.map((name,i)=>name==='Music Career'&&!hasWardrobe(game)?null:<button key={name} onClick={()=>select(name)} aria-pressed={app===name}><b aria-hidden="true">{symbols[i]}</b>{name}</button>)}</nav>
   {app&&<section className="os-window" aria-label={app}>
    <header><strong>{app}</strong><button aria-label="Close application" onClick={()=>select(null)}>×</button></header>
    <div className="os-content">
@@ -94,7 +94,7 @@ export function BusinessOS({game,scene,onUpdate,onBrief,onSound,onBusinessUpdate
      {shop&&<article className="card"><h3>From Studio Operations</h3><p>The {products[shop.product].name} promotion will run when that product trades.</p></article>}
     </>}
     {app==='Market Feed'&&<SocialFeed game={game} onUpdate={onBusinessUpdate} onAds={()=>select('Marketing Manager')}/>}
-    {app==='Concert History'&&hasWardrobe(game)&&<ConcertHistory game={game}/>}
+    {app==='Music Career'&&hasWardrobe(game)&&<ConcertHistory game={game}/>}
     {app==='Keywords & Definitions'&&<Glossary business={game.name}/>}
     {notice&&<p role="status">{notice}</p>}
    </div>

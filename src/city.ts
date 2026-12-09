@@ -1,9 +1,12 @@
+import { hasWardrobe } from './outfits.ts'
+import { venues } from './concert.ts'
 import { businessStage } from './business-story.ts'
 import { branchOverhead, capacity, overhead, unitCost, type Career } from './engine.ts'
 import { audiences, channels, inventoryCosts, officeOf, stockByProduct, type Ad } from './office.ts'
 
 export const districts = [
  {id:'foundry', name:'Foundry Row', stage:1, skyline:'#5d546d'},
+ {id:'music', name:'Music Quarter', stage:1, skyline:'#62547d'},
  {id:'market', name:'Market Square', stage:1, skyline:'#96745e'},
  {id:'expo', name:'Expo Quarter', stage:2, skyline:'#635986'},
  {id:'corporate', name:'Glass Mile', stage:3, skyline:'#4e7d85'},
@@ -15,6 +18,10 @@ export const locations = {
  warehouse:{name:'Foundry Supply',district:'foundry',color:'#a79b6b',sign:'SUPPLY'},
  bank:{name:'First City Bank',district:'foundry',color:'#8bb5a3',sign:'BANK'},
  venue:{name:'The Underpass',district:'foundry',color:'#d383ac',sign:'LIVE MUSIC'},
+ hall:{name:venues.hall.name,district:'music',color:'#d69a73',sign:venues.hall.sign},
+ theater:{name:venues.theater.name,district:'music',color:'#ad8bc7',sign:venues.theater.sign},
+ floating:{name:venues.floating.name,district:'music',color:'#da8351',sign:venues.floating.sign},
+ globe:{name:venues.globe.name,district:'music',color:'#7da9d4',sign:venues.globe.sign},
  rival:{name:'Apex Outfitters',district:'market',color:'#d49f63',sign:'APEX'},
  shopping:{name:'Market Arcade',district:'market',color:'#bfa1d4',sign:'MARKET'},
  agency:{name:'Beacon Advertising',district:'market',color:'#f0a69d',sign:'BEACON'},
@@ -34,7 +41,7 @@ const blank:CitySave={debt:0,branch:false,transactions:[]}
 export const cityOf=(game:Career)=>game.city??blank
 export const credit={cash:2400,repayment:2640} as const
 export const cityPrices={expand:2800,exhibit:420,branch:5800} as const
-export const unlocked=(game:Career,district:District)=>businessStage(game)>=(districts.find(item=>item.id===district)?.stage??Infinity)
+export const unlocked=(game:Career,district:District)=>district==='music'?hasWardrobe(game):businessStage(game)>=(districts.find(item=>item.id===district)?.stage??Infinity)
 
 export function cityAction(game:Career,action:CityAction):Career {
  const city=cityOf(game)

@@ -1,3 +1,4 @@
+import { isVenue, remainingEarnings, venues, type VenueId } from './concert'
 import { marketProfile } from './market'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { businessStage, stageNames } from './business-story'
@@ -11,7 +12,7 @@ const width=448
 const doors=[74,174,274,374]
 const money=(n:number)=>n.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0})
 const nodes=(district:District,hasVenue:boolean)=>(Object.entries(locations) as [Location,typeof locations[Location]][])
- .filter(([id,data])=>data.district===district&&(id!=='venue'||hasVenue))
+ .filter(([id,data])=>data.district===district&&(id!=='venue'&&!isVenue(id)||hasVenue))
 
 function Street({week,night,skyline,shops,location,target,position}:{week:number;night:boolean;skyline:string;
  shops:ReturnType<typeof nodes>;location:Location|null;target:number;position:React.RefObject<number>}){
@@ -54,6 +55,10 @@ function Street({week,night,skyline,shops,location,target,position}:{week:number
    for(let x=1;x<width;x+=30){box(x,118,29,1,'#85728a');box(x,146,13,2,'#7c6676')}
    shops.forEach(([id,shop],i)=>{
     const x=doors[i]-42
+    if(id==='globe'){ctx.fillStyle='#51678b';ctx.beginPath();ctx.ellipse(x+42,51,51,32,0,0,Math.PI*2);ctx.fill()}
+    if(id==='floating'){box(x-3,23,90,25,'#55392f');for(let p=0;p<4;p++)box(x+7+p*21,23,3,29,shop.color)}
+    if(id==='theater'){box(x+5,30,74,21,'#7d526e');box(x+18,25,48,9,shop.color)}
+    if(id==='hall'){box(x+3,27,78,12,'#745244');for(let p=0;p<3;p++)box(x+12+p*27,23,6,20,shop.color)}
     box(x,37,84,67,'#4c3b51');box(x-4,33,92,6,shop.color)
     for(let r=45;r<100;r+=9)for(let column=x+3;column<x+79;column+=15)box(column+r%3,r,10,1,'#655069')
     box(x+7,49,70,16,'#261f36')
@@ -88,7 +93,7 @@ function Street({week,night,skyline,shops,location,target,position}:{week:number
 }
 
 export function CityMap({game,night,onAction,onStudio,onConcert,onShop}:{game:Career;night:boolean;
- onAction:(action:CityAction)=>boolean;onStudio:()=>void;onConcert:()=>void;onShop:()=>void}){
+ onAction:(action:CityAction)=>boolean;onStudio:()=>void;onConcert:(id:VenueId)=>void;onShop:()=>void}){
  const [area,setArea]=useState<District>('foundry')
  const [location,setLocation]=useState<Location|null>(null)
  const [target,setTarget]=useState(doors[0])
@@ -99,6 +104,7 @@ export function CityMap({game,night,onAction,onStudio,onConcert,onShop}:{game:Ca
  const district=districts.find(item=>item.id===area)!
  const hasVenue=hasWardrobe(game)
  const available=useMemo(()=>nodes(area,hasVenue),[area,hasVenue])
+ const venueId=location==='venue'?'underpass':isVenue(location)?location:undefined
  const city=cityOf(game)
  const stage=businessStage(game)
  const travel=(id:District)=>{
@@ -115,7 +121,8 @@ export function CityMap({game,night,onAction,onStudio,onConcert,onShop}:{game:Ca
     event.preventDefault()
     setLocation(null);setStatus('')
     const direction=event.key==='ArrowLeft'?-1:1
-    const next=districts[districts.findIndex(item=>item.id===area)+direction]
+    const routes=districts.filter(item=>item.id!=='music'||hasVenue)
+    const next=routes[routes.findIndex(item=>item.id===area)+direction]
     if(next&&unlocked(game,next.id)&&((direction<0&&position.current<22)||(direction>0&&position.current>width-22))){
      setArea(next.id)
      position.current=direction>0?14:width-14
@@ -138,7 +145,7 @@ export function CityMap({game,night,onAction,onStudio,onConcert,onShop}:{game:Ca
  const rivalPrice=rival.price
  return <div className="city-map">
   <header className="city-heading"><div><small>WEEK {game.week} · {crowd}</small><h3>{district.name}</h3></div><span>{stageNames[stage-1]}</span></header>
-  <nav className="city-transit city-minimap" aria-label="District mini-map">{districts.map(item=>
+  <nav className="city-transit city-minimap" aria-label="District mini-map">{districts.filter(item=>item.id!=='music'||hasVenue).map(item=>
    <button key={item.id} aria-pressed={area===item.id} disabled={!unlocked(game,item.id)} onClick={()=>travel(item.id)}>
     {item.name}{!unlocked(game,item.id)&&<small>Opens at {stageNames[item.stage-1]}</small>}
    </button>)}</nav>
@@ -151,7 +158,11 @@ export function CityMap({game,night,onAction,onStudio,onConcert,onShop}:{game:Ca
   {location&&<section className="city-service" aria-label={locations[location].name}>
    <h4>{location==='corporate'&&city.branch?`${game.name} · Glass Mile branch`:locations[location].name}</h4>
    {location==='studio'&&<><p>Your headquarters, inventory and BusinessOS are inside.</p><button className="gold" onClick={onStudio}>Enter studio</button></>}
-   {location==='venue'&&<><p>Mika is taking bookings for this week’s show.</p><button className="gold" onClick={onConcert}>Enter The Underpass</button></>}
+   {venueId&&<>
+    <p>{venues[venueId].capacity.toLocaleString()} capacity · {money(venues[venueId].netPay)} net per show</p>
+    {remainingEarnings(game,venueId)>0?<p>Locked · Earn {money(remainingEarnings(game,venueId))} more from concerts to enter.</p>
+    :<button className="gold" onClick={()=>onConcert(venueId)}>Enter {venues[venueId].name}</button>}
+   </>}
    {location==='warehouse'&&<>
     <p><strong>Ira</strong> · “Take stock home today for {money(unitCost)} per unit. Check your shelf space before you load up.”</p>
     <p>In stock · {game.stock}/{capacity(game)} · Cash · {money(game.cash)}</p>
