@@ -43,3 +43,15 @@ test('endless unlocks after graduation and plus carries academic records without
  assert.equal(plus.study,undefined)
  assert.ok(validCareer(plus))
 })
+
+test('creator sponsorship charges its fee and rewards a matching audience',()=>{
+ const game=startPath('story','Learning')
+ const post={message:'Launch day',product:'Runner',objective:'Awareness' as const,creator:'sole' as const}
+ const match=publish(game,{...post,audience:'Collectors'})
+ const mismatch=publish(game,{...post,audience:'Commuters'})
+ assert.equal(game.cash-match.cash,350)
+ assert.ok(match.posts![0].reach>mismatch.posts![0].reach)
+ assert.ok(validCareer(JSON.parse(JSON.stringify(match))))
+ const lowCash={...game,cash:349}
+ assert.equal(publish(lowCash,{...post,audience:'Collectors'}),lowCash)
+})

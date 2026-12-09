@@ -1,3 +1,4 @@
+import { competitorSnapshot } from './market'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { businessStage, stageNames } from './business-story'
 import { cityOf, cityPrices, credit, districts, locations, unlocked, type CityAction, type District, type Location } from './city'
@@ -127,10 +128,11 @@ export function CityMap({game,night,onAction,onStudio,onConcert,onShop}:{game:Ca
  const run=(action:CityAction,message:string)=>setStatus(onAction(action)?message:'This option is unavailable right now. Check the requirements above.')
  const afterDark=night||game.week%2===0
  const crowd=game.week%3===0?'Rain':afterDark?'Clear night':'Clear day'
- const rivalPrice=Math.max(85,Math.min(185,game.price-8+(game.week%4)*3))
+ const rival=competitorSnapshot('Adidas',game.week)
+ const rivalPrice=rival.price
  return <div className="city-map">
   <header className="city-heading"><div><small>WEEK {game.week} · {crowd}</small><h3>{district.name}</h3></div><span>{stageNames[stage-1]}</span></header>
-  <nav className="city-transit" aria-label="City districts">{districts.map(item=>
+  <nav className="city-transit city-minimap" aria-label="District mini-map">{districts.map(item=>
    <button key={item.id} aria-pressed={area===item.id} disabled={!unlocked(game,item.id)} onClick={()=>travel(item.id)}>
     {item.name}{!unlocked(game,item.id)&&<small>Opens at {stageNames[item.stage-1]}</small>}
    </button>)}</nav>
@@ -160,7 +162,7 @@ export function CityMap({game,night,onAction,onStudio,onConcert,onShop}:{game:Ca
    </>}
    {location==='rival'&&<>
     <p><strong>Dev, owner</strong> · “Our posted price is {money(rivalPrice)} this week. Customers compare our price with yours, so we watch the market before setting it.”</p>
-    <p>Apex targets price-sensitive buyers. Your current posted price is {money(game.price)}.</p>
+    <p>Apex targets price-sensitive buyers. Its current simulated range has {rival.quality}% quality and {rival.stores} locations. {rival.campaign?'A promotion is running this week.':'The store is on its regular promotion schedule.'}</p>
     <button disabled={city.transactions.some(tx=>tx.kind==='benchmark'&&tx.week===game.week)}
      onClick={()=>run({type:'benchmark'},'Benchmark saved. The next trading decision gets +4 relevance.')}>Scout competitor</button>
    </>}

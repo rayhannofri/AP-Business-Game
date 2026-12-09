@@ -1,5 +1,6 @@
+import { competitorSnapshot, rivals } from './market'
 import { BusinessCinematic } from './Studio'
-import { applicants, hireApplicant, payroll, people, publish, updateEmployee, type Applicant, type Post, type Role } from './operations'
+import { applicants, creators, hireApplicant, payroll, people, publish, updateEmployee, type Applicant, type Creator, type Post, type Role } from './operations'
 import { officeOf, productName, type Product } from './office'
 import { useEffect, useState } from 'react'
 import { CaseStudy } from './CampaignViews'
@@ -61,13 +62,31 @@ export function StudyRoom({careers,mode}:{careers:Career[];mode:'exam'|'revision
  </section>
 }
 
+const trophyPixels:Record<Achievement,string[]> = {
+ sale:['00011100','00110110','01100011','11001110','11011000','01110000','00100000','00000000'],
+ employee:['00111100','01111110','00111100','00011000','01111110','11011011','11011011','11111111'],
+ profit:['00111100','01111110','11011011','11100111','11011011','11100111','01111110','00111100'],
+ viral:['00010000','00011000','01011010','00111100','11111111','00111100','01011010','00001000'],
+ recovery:['00001100','00011100','00111111','00011100','00001100','01101000','11010000','11100000'],
+ stores:['11101110','10101010','11101110','00000000','11011011','10010010','11011011','11111111'],
+ mogul:['00111100','01111110','11111111','01111110','00111100','00011000','00111100','01111110'],
+ academic:['00011000','00111100','11111111','10011001','10011001','10111101','11111111','00000000'],
+ pitch:['11000011','11000011','01111110','00111100','00011000','00011000','00111100','01111110'],
+ graduation:['00011000','01111110','11111111','01111110','00111101','00111101','00000001','00000011'],
+}
+export function TrophyIcon({id}:{id:Achievement}){
+ return <svg className="trophy-pixel" viewBox="0 0 8 8" width="32" height="32" aria-hidden="true" shapeRendering="crispEdges">
+  {trophyPixels[id].flatMap((row,y)=>Array.from(row,(pixel,x)=>pixel==='1'?<rect key={y*8+x} x={x} y={y} width="1" height="1" fill="currentColor"/>:null))}
+ </svg>
+}
+
 export function TrophyCabinet({game}:{game:Career}){
  const medals=new Set<Achievement>([...(game.expansion?.achievements??[]),...collectibleAwards(game)])
  return <section className="expansion-view">
   <p>{medals.size}/{Object.keys(achievements).length} trophies earned</p>
-  <div className="trophy-grid">{(Object.entries(achievements) as [Achievement,typeof achievements[Achievement]][]).map(([id,[title,description,glyph]])=>
+  <div className="trophy-grid">{(Object.entries(achievements) as [Achievement,typeof achievements[Achievement]][]).map(([id,[title,description]])=>
    <article key={id} className={medals.has(id)?'trophy trophy-earned':'trophy'}>
-    <span aria-hidden="true">{glyph}</span><strong>{title}</strong><p>{description}</p><small>{medals.has(id)?'Earned':'Locked'}</small>
+    <TrophyIcon id={id}/><strong>{title}</strong><p>{description}</p><small>{medals.has(id)?'Earned':'Locked'}</small>
    </article>)}</div>
   {!!game.expansion?.archive?.length&&<details><summary>Previous companies</summary><ul>{game.expansion.archive.map((record,index)=><li key={index}>{record.name} · Week {record.week} · ${record.valuation.toLocaleString()} valuation</li>)}</ul></details>}
   {hasGraduated(game)&&<p>Both units complete. New Game Plus is available from the career ending.</p>}
@@ -107,6 +126,10 @@ export function SocialFeed({game,onUpdate,onAds}:{game:Career;onUpdate:(update:(
  const [message,setMessage]=useState('')
  const [objective,setObjective]=useState<Post['objective']>('Awareness')
  const [audience,setAudience]=useState('Collectors')
+ const [creator,setCreator]=useState<Creator|''>('')
+ const sponsor=creator?creators[creator]:undefined
+ const competitors=(Object.keys(rivals) as (keyof typeof rivals)[]).map(id=>({id,...competitorSnapshot(id,game.week)}))
+ const trending=[...competitors].sort((a,b)=>b.buyerInterest-a.buyerInterest)[0]
  const posts=game.posts??[]
  return <section className="expansion-view">
   <article className="card"><h3>{game.name} · Market Feed</h3><p>{posts.reduce((sum,post)=>sum+Math.floor(post.reactions/2),0)} followers from posts</p></article>
@@ -115,10 +138,19 @@ export function SocialFeed({game,onUpdate,onAds}:{game:Career;onUpdate:(update:(
   <label className="field">Post<textarea value={message} maxLength={160} onChange={event=>setMessage(event.target.value)}/></label>
   <div className="inline"><label>Objective <select value={objective} onChange={event=>setObjective(event.target.value as Post['objective'])}><option>Awareness</option><option>Conversion</option><option>Loyalty</option></select></label>
    <label>Audience <select value={audience} onChange={event=>setAudience(event.target.value)}><option>Collectors</option><option>Commuters</option><option>Existing buyers</option></select></label></div>
-  <div className="city-destinations"><button className="gold" disabled={!message.trim()||posts.some(post=>post.week===game.week)} onClick={()=>{
-   onUpdate(current=>publish(current,{message:message.trim(),product:productName(office,product),objective,audience}));setMessage('')
+  <label className="field">Creator collaboration<select value={creator} onChange={event=>setCreator(event.target.value as Creator|'')}>
+   <option value="">No collaboration</option>
+   {Object.entries(creators).map(([id,item])=><option key={id} value={id}>{item.name} · {item.audience} · ${item.fee}</option>)}
+  </select></label>
+  {sponsor&&<p>{sponsor.audience===audience?'This creator reaches the audience you picked.':'This creator mostly reaches a different audience, so the post gets less sponsored reach.'} The fee is paid when you publish.</p>}
+  <div className="city-destinations"><button className="gold" disabled={(sponsor?.fee??0)>game.cash||!message.trim()||posts.some(post=>post.week===game.week)} onClick={()=>{
+   onUpdate(current=>publish(current,{message:message.trim(),product:productName(office,product),objective,audience,creator:creator||undefined}));setMessage('')
   }}>Publish update</button>{onAds&&<button onClick={onAds}>Manage paid advertising</button>}</div>
-  {[...posts].reverse().slice(0,12).map(post=><article className="card" key={post.week}><h3>{post.product} · Week {post.week}</h3><p>{post.message}</p><small>{post.objective} · {post.audience} · {post.reach} reach · {post.reactions} reactions</small><p>Customer comment · “{post.comment}”</p></article>)}
+  <details><summary>Trending products and competitor profiles</summary>
+   <p>Trending this week · {trending.product} by {trending.id}</p>
+   <ul>{competitors.map(item=><li key={item.id}><strong>{item.id}</strong> · {item.product} · ${item.price} · Interest {item.buyerInterest}{item.campaign?' · Promoted':''}</li>)}</ul>
+  </details>
+  {[...posts].reverse().slice(0,12).map(post=><article className="card" key={post.week}><h3>{post.product} · Week {post.week}</h3><p>{post.message}</p><small>{post.objective} · {post.audience} · {post.reach} reach · {post.reactions} reactions{post.creator&&` · With ${creators[post.creator].name} · $${post.fee}`}</small><p>Customer comment · “{post.comment}”</p></article>)}
  </section>
 }
 

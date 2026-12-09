@@ -26,7 +26,7 @@ export const furniture = {
  research:{ name:'Research desk', cost:650, benefit:'+8 campaign relevance', color:'#78a8aa' },
 }
 export type Item = { id:number; kind:ItemKind; x:number; z:number; turn:number; stored?:boolean }
-export type Ledger = { revenue:number; cogs:number; overhead:number; marketing:number; production:number; profit:number; sold:number; made:number; startCash:number; endCash:number; price:number; reach:number; consideration:number; loyal:number; acquired:number; unfilled?:number; unitProductionCost?:number; product?:import('./office.ts').Product; launch?:boolean }
+export type Ledger = { revenue:number; cogs:number; overhead:number; marketing:number; production:number; profit:number; sold:number; made:number; startCash:number; endCash:number; price:number; reach:number; consideration:number; loyal:number; acquired:number; unfilled?:number; unitProductionCost?:number; product?:import('./office.ts').Product; launch?:boolean; launchName?:string; remainingStock?:number }
 export interface Career {
  name:string; mode:Mode; difficulty:Difficulty; week:number; index:number; cash:number; stock:number; trust:number; quality:number; pending:number; price:number; morale:number;
  items:Item[]; nextId:number; history:Ledger[]; mastery:Partial<Record<Topic,{ applied:number; attempts:number }>>; last:string; expanded:boolean; staff:number; wall:string; floor:string; frq?:string; learning?:Learning; run?:Run; study?:Study; office?:Office; concerts?:Concert[]; city?:CitySave; expansion?:Expansion; team?:Team; posts?:Post[]
@@ -90,7 +90,7 @@ export function trade(s:Career, option:number, scene=current(s) as Scenario|unde
  const cogs=sold?Math.round(stockValue*sold/(currentStock+made)):0
  const fixed=overhead(s)
  const cash=s.cash+revenue-production-fixed-marketing
- const ledger={revenue,cogs,overhead:fixed,marketing,production,profit:revenue-cogs-fixed-marketing,sold,made,startCash:s.cash,endCash:cash,price,reach,consideration,loyal,acquired,...(design||market?{unitProductionCost:cost,product,launch:launch&&made+sold>0}:{}),...(s.run?{unfilled:orders-sold}:{})}
+ const ledger={revenue,cogs,overhead:fixed,marketing,production,profit:revenue-cogs-fixed-marketing,sold,made,startCash:s.cash,endCash:cash,price,reach,consideration,loyal,acquired,...(design||market?{unitProductionCost:cost,product,launch:launch&&made+sold>0,...(launch&&design?{launchName:design.name,remainingStock:currentStock+made-sold}:{})}:{}),...(s.run?{unfilled:orders-sold}:{})}
  const baselineFit=clamp(fit-audienceFit)
  const baselineOrders=Math.round((reach-extraReach)*(.20+baselineFit/135)*appeal)
  const adSales=adSpend?Math.max(0,sold-Math.min(currentStock+made,baselineOrders)):0

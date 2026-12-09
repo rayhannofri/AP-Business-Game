@@ -10,7 +10,13 @@ export type Applicant=keyof typeof applicants
 export type Role=typeof applicants[Applicant]['strength']
 export type Employee={id:Applicant;role:Role;wage:number;training:number;lead:boolean}
 export type Team={employees:Employee[]}
-export type Post={week:number;message:string;product:string;objective:'Awareness'|'Conversion'|'Loyalty';audience:string;reach:number;reactions:number;comment:string}
+export const creators={
+ sole:{name:'Riley from Sole Report',audience:'Collectors',fee:350,reach:105},
+ commute:{name:'Avery from Daily Carry',audience:'Commuters',fee:240,reach:70},
+ circle:{name:'Kai from Buyer Circle',audience:'Existing buyers',fee:180,reach:48},
+} as const
+export type Creator=keyof typeof creators
+export type Post={week:number;message:string;product:string;objective:'Awareness'|'Conversion'|'Loyalty';audience:string;reach:number;reactions:number;comment:string;creator?:Creator;fee?:number}
 
 export const people=(game:Career)=>game.team?.employees??[]
 export const payroll=(game:Career)=>(game.staff-people(game).length)*225+people(game).reduce((sum,item)=>sum+item.wage,0)
@@ -37,14 +43,19 @@ export function validTeam(game:Career){
  const team=game.team
  return !!team&&Array.isArray(team.employees)&&team.employees.length<=game.staff&&new Set(team.employees.map(person=>person?.id)).size===team.employees.length&&team.employees.every(person=>person&&Object.hasOwn(applicants,person.id)&&roles.includes(person.role)&&Number.isSafeInteger(person.wage)&&person.wage>=200&&person.wage<=500&&Number.isSafeInteger(person.training)&&person.training>=0&&person.training<=3&&typeof person.lead==='boolean')
 }
-export function publish(game:Career,post:Pick<Post,'message'|'product'|'objective'|'audience'>):Career{
+export function publish(game:Career,post:Pick<Post,'message'|'product'|'objective'|'audience'|'creator'>):Career{
  if(!post.message.trim()||post.message.length>160||!['Awareness','Conversion','Loyalty'].includes(post.objective)||!['Collectors','Commuters','Existing buyers'].includes(post.audience)||game.posts?.some(row=>row.week===game.week))return game
- const reach=Math.max(8,Math.round(game.trust*2+(game.run?.satisfaction??50)+(post.objective==='Awareness'?30:0)+(post.audience==='Existing buyers'?Math.round(game.trust/5):post.audience==='Collectors'?Math.round(game.quality/8):Math.round((180-game.price)/5))))
+ if(post.creator!==undefined&&!Object.hasOwn(creators,post.creator))return game
+ const creator=post.creator?creators[post.creator]:undefined
+ const fee=creator?.fee??0
+ if(fee>game.cash)return game
+ const sponsoredReach=creator?Math.round(creator.reach*(creator.audience===post.audience?1:.45)):0
+ const reach=Math.max(8,sponsoredReach+Math.round(game.trust*2+(game.run?.satisfaction??50)+(post.objective==='Awareness'?30:0)+(post.audience==='Existing buyers'?Math.round(game.trust/5):post.audience==='Collectors'?Math.round(game.quality/8):Math.round((180-game.price)/5))))
  const reactions=Math.max(0,Math.floor(reach*(game.quality+game.trust-(game.price-100)/2)/650))
  const comment=game.quality<65?'The design caught my eye. How durable is it?':game.price>160?'Looks good. Is there a lower-cost option?':'I’d like to see this in person.'
  const relevance=Math.min(12,Math.floor(reactions/3)+(post.objective==='Conversion'?2:0))
- return {...game,pending:game.pending+relevance,posts:[...(game.posts??[]),{...post,week:game.week,reach,reactions,comment}]}
+ return {...game,cash:game.cash-fee,pending:game.pending+relevance,posts:[...(game.posts??[]),{...post,week:game.week,reach,reactions,comment,...(creator?{fee}:{})}]}
 }
 export function validPosts(value:unknown){
- return value===undefined||Array.isArray(value)&&value.every(post=>post&&[post.message,post.product,post.objective,post.audience,post.comment].every(value=>typeof value==='string'&&value.length<=160)&&[post.week,post.reach,post.reactions].every(Number.isSafeInteger))
+ return value===undefined||Array.isArray(value)&&value.every(post=>post&&[post.message,post.product,post.objective,post.audience,post.comment].every(value=>typeof value==='string'&&value.length<=160)&&[post.week,post.reach,post.reactions].every(Number.isSafeInteger)&&(post.creator===undefined?post.fee===undefined:Object.hasOwn(creators,post.creator)&&post.fee===creators[post.creator as Creator].fee))
 }

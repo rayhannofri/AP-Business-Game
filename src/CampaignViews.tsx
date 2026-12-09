@@ -1,4 +1,4 @@
-import { BusinessCinematic } from './Studio'
+import { LaunchReplay } from './LaunchReplay'
 import { officeOf, productName } from './office'
 import { GlossaryReference } from './glossary/Glossary'
 import { scenarioKeywords } from './question-keywords'
@@ -111,6 +111,7 @@ export function WeeklyReview({game,onNext}:{game:Career;onNext:()=>void}){
   ['Customer satisfaction',run.satisfaction,previous?.satisfaction,n=>n+'%'],['Brand reputation',game.trust,previous?.trust,n=>n+'%'],
   ['Employee morale',game.morale,previous?.morale,n=>n+'%'],['Product quality',game.quality,previous?.quality,n=>n+'%'],
  ]
+ const [showLaunch,setShowLaunch]=useState(false)
  const graph=game.history.slice(-8)
  const maximum=Math.max(1,...graph.flatMap(x=>[x.revenue,Math.abs(x.profit)]))
  const currentCase=run.cases[run.unit]
@@ -126,10 +127,9 @@ export function WeeklyReview({game,onNext}:{game:Career;onNext:()=>void}){
  ].filter(Boolean)
  return <>
   <p className="muted">Week {game.week} · Unit {run.unit}{run.studyOnly?" · Study mode. No business transactions this week.":""}</p>
-  {!run.studyOnly&&row?.launch&&row.product&&<details className="card">
-   <summary>Replay launch day · {productName(officeOf(game),row.product)}</summary>
-   <BusinessCinematic launchDay ending={row.sold>=32?'successful':row.sold<8?'failed':'average'} brand={productName(officeOf(game),row.product)}/>
-   <p>{row.made} pairs delivered · {row.sold} sold · {cash(row.revenue)} in sales</p>
+  {!run.studyOnly&&row?.launch&&row.product&&<details className="card" onToggle={event=>setShowLaunch(event.currentTarget.open)}>
+   <summary>Replay launch day · {row.launchName??productName(officeOf(game),row.product)}</summary>
+   {showLaunch&&<LaunchReplay row={row} name={row.launchName??productName(officeOf(game),row.product)} remaining={row.remainingStock??game.stock}/>}
   </details>}
   {!run.studyOnly&&<div className="weekly-metrics">{fields.map(([label,value,old,format])=><div className="metric" key={label}>
    <span>{label}</span><AnimatedNumber number={value} format={format}/>

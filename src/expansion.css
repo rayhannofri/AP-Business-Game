@@ -5,3 +5,10 @@
 .trophy>p { margin:.3rem 0; font-size:.83rem; }
 .trophy-earned { border-color:#d4ad6c; }
 .trophy-earned>span { color:#edca87; }
+.trophy-pixel { display:block; margin-bottom:.3rem; color:#b7ae9d; }
+.trophy-earned .trophy-pixel,.achievement-toast .trophy-pixel { color:#edca87; }
+.achievement-toast { display:flex; align-items:center; gap:.7rem; justify-self:end; margin:.55rem; padding:.6rem .85rem; color:#fff2ce; background:#2f392d; border:1px solid #d6b379; box-shadow:0 5px 14px #090e0c80; animation:trophy-in .3s ease-out both; }
+.achievement-toast strong,.achievement-toast small { display:block; }
+.game > .achievement-toast { position:fixed; z-index:48; right:.65rem; bottom:4.5rem; pointer-events:none; }
+@keyframes trophy-in { from { opacity:0; transform:translateY(9px); } }
+@media(prefers-reduced-motion:reduce){.achievement-toast{animation:none}}

@@ -1,3 +1,5 @@
+import { achievements, type Achievement } from './expansion'
+import { TrophyIcon } from './ExpansionViews'
 import { marketWeek } from './market'
 import { SocialFeed, StoryArchive, StudyRoom, TeamOffice, TrophyCabinet } from './ExpansionViews'
 import { buyBranch, hasGraduated, newGamePlus, pathNames, startEndless, startPath, type Path } from './expansion'
@@ -87,6 +89,21 @@ function App({openParty}:{openParty:()=>void}){
  const scene=game&&(endless?current(game):run?nextSituation(game):current(game))
  const last=game?.history.at(-1)
  const market=game&&marketWeek(game)
+ const earned=game?.expansion?.achievements
+ const previousAwards=useRef<{slot:number|null;ids:readonly Achievement[]}>({slot:null,ids:[]})
+ const [award,setAward]=useState<Achievement>()
+ useEffect(()=>{
+  const previous=previousAwards.current
+  previousAwards.current={slot:store.active,ids:earned??[]}
+  if(store.active===null||previous.slot!==store.active){setAward(undefined);return}
+  const next=earned?.filter(id=>!previous.ids.includes(id)).at(-1)
+  if(next)setAward(next)
+ },[earned,store.active])
+ useEffect(()=>{
+  if(!award)return
+  const timer=window.setTimeout(()=>setAward(undefined),3800)
+  return ()=>window.clearTimeout(timer)
+ },[award])
  const [menuPanel,setPanel]=useState<Panel|null>(null)
  const questions=game&&!endless?currentStudy(game):[]
  const decisionReview=game?.mode!=='sandbox'?game?.learning?.pending:undefined
@@ -140,14 +157,14 @@ function App({openParty}:{openParty:()=>void}){
  }
  const exportGame=()=>{
   if(!game)return
-  const url=URL.createObjectURL(new Blob([JSON.stringify({version:1,career:game,outfit:slot?.outfit},null,2)],{type:'application/json'}))
+  const url=URL.createObjectURL(new Blob([JSON.stringify({version:2,career:game,outfit:slot?.outfit},null,2)],{type:'application/json'}))
   const a=document.createElement('a');a.href=url;a.download='business-empire-save.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
  }
  const importGame=async(file:File)=>{
   try{
    if(file.size>1_000_000)throw new Error()
    const data=JSON.parse(await file.text())
-   if(data.version!==1||!validCareer(data.career))throw new Error()
+   if(![1,2].includes(data.version)||!validCareer(data.career))throw new Error()
    const available=store.slots.findIndex(s=>!s)
    if(available<0){setMessage('All slots are occupied. Export a career and start a new career in that slot to replace it.');return}
    store.import(available,data.career,data.outfit);resetView();close()
@@ -160,11 +177,13 @@ function App({openParty}:{openParty:()=>void}){
   store.update(()=>next);setPlacement(null);play()
  }
  const titles:Record<Panel,string>={objective:scene?.title??'Studio decisions',feedback:decisionReview?'Decision breakdown':'The weekly report',shop:'Studio supply',inventory:'Inventory & layout',finance:'Financial report',marketing:'Marketing funnel',team:'Studio team',library:'Study Center',glossary:'Keywords & Definitions',stats:'Learning progress',settings:'Settings',credits:'Credits',saves:'Career slots',new:path?pathNames[path]:modeNames[mode],frq:run?.unit==='1'?'The first production run':'The retail offer',wardrobe:'Studio wardrobe',practice:'Concept practice',weekly:'Weekly Performance Report',ending:'Business Ending',study:'Curriculum Review',computer:'BusinessOS',opening:'Opening day',concert:'Entertainment district',city:'City streets',exam:'Exam Mode',revision:'Revision Mode',trophies:'Trophy cabinet',phone:'Market Feed',archive:'Cinematic archive'}
+ const awardNotice=award&&<div className="achievement-toast" role="status"><TrophyIcon id={award}/><div><small>Achievement unlocked</small><strong>{achievements[award][0]}</strong></div></div>
  return <main className={game?'game':'game main-menu'}>
   <header className="topbar"><button className="brand" onClick={game?goHome:undefined} aria-label="Business Empire main menu"><span className="brand-icon"><Icon name="logo" size={22}/></span><span>BUSINESS<span className="brand-space"> EMPIRE</span></span></button>
-  {game?<><div className="top-metrics"><Metric label="Cash balance" value={money(game.cash)} good={game.cash>=0}/><Metric label="Revenue" value={money(last?.revenue??0)}/><Metric label="Net profit" value={money(last?.profit??0)}/><Metric label="Reputation" value={`${game.trust}/100`}/></div><button className="icon-button top-settings" title="Settings" aria-label="Settings" onClick={()=>open('settings')}><Icon name="settings"/></button></>:<span className="top-edition">AP BUSINESS WITH PERSONAL FINANCE</span>}
+  {game?<><div className="top-metrics"><Metric label="Week" value={String(game.week)} detail={config.night||game.week%2===0?'Evening':'Morning'}/><Metric label="Cash balance" value={money(game.cash)} good={game.cash>=0}/><Metric label="Revenue" value={money(last?.revenue??0)}/><Metric label="Net profit" value={money(last?.profit??0)}/><Metric label="Reputation" value={`${game.trust}/100`}/></div><button className="icon-button top-settings" title="Settings" aria-label="Settings" onClick={()=>open('settings')}><Icon name="settings"/></button></>:<span className="top-edition">AP BUSINESS WITH PERSONAL FINANCE</span>}
    <MusicDock/>
   </header>
+  {!panel&&awardNotice}
   <div className="game-body">
   {!game?<aside className="menu">
    <div className="eyebrow"><span/> BUSINESS SIMULATION</div>
@@ -228,6 +247,7 @@ function App({openParty}:{openParty:()=>void}){
   {game&&<nav className="dock" aria-label="Studio management">{([['shop','cube','Shop'],['inventory','stack','Inventory'],['finance','chart','Finances'],['marketing','target','Marketing'],['team','users','Team'],['library','book','Study Center'],['stats','brief','Progress']] as const).map(([id,icon,label])=><button key={id} onClick={()=>open(id)}><Icon name={icon}/>{label}</button>)}</nav>}
   {panel&&<Modal key={panel==='practice'?practice:panel} locked={Boolean(required&&panel===required)} wide={panel==='glossary'||panel==='weekly'||panel==='ending'||panel==='computer'||panel==='study'||panel==='concert'||panel==='city'||panel==='exam'||panel==='revision'||panel==='trophies'} title={titles[panel]} tag={panel==='objective'&&scene?`TOPIC ${scene.topic} · ${topics[scene.topic][0]}`:undefined} onClose={close}>
    {(panel==='exam'||panel==='revision')&&<StudyRoom mode={panel} careers={store.slots.flatMap(slot=>slot?[slot.game]:[])}/>}
+   {awardNotice}
    {panel==='archive'&&game&&<StoryArchive game={game}/>}
    {panel==='trophies'&&game&&<TrophyCabinet game={game}/>}
    {panel==='city'&&game&&<CityMap game={game} night={config.night} onStudio={close}
@@ -315,7 +335,7 @@ function App({openParty}:{openParty:()=>void}){
    {game&&panel==='computer'&&<BusinessOS game={game} scene={scene??undefined} onUpdate={f=>store.update(s=>({...s,office:f(officeOf(s))}))} onBusinessUpdate={update=>store.update(update)} onBrief={()=>{setComputerFocus(false);objective()}} onSound={play}/>}
    {game&&run&&panel==='weekly'&&<WeeklyReview game={game} onNext={()=>{setFinalTab('summary');store.update(nextWeek,false);close()}}/>}
    {game&&run&&panel==='ending'&&<>
-    {finalTab==='summary'&&<><BusinessCinematic ending={outcome(game)} brand={game.name} showcase={businessStage(game)===5}/><div className="cinematic-caption"><strong>{game.name} · {businessStage(game)===5?'Exceptional growth':recovered(game)?'Recovered business':stageNames[businessStage(game)-1]}</strong><span>{money(valuation(game))} valuation</span></div></>}
+    {finalTab==='summary'&&<><BusinessCinematic ending={outcome(game)} brand={game.name} showcase={businessStage(game)>=5}/><div className="cinematic-caption"><strong>{game.name} · {businessStage(game)>=5?'Exceptional growth':recovered(game)?'Recovered business':stageNames[businessStage(game)-1]}</strong><span>{money(valuation(game))} valuation</span></div></>}
     <FinalSummary game={game} tab={finalTab}/>
     <div className="inline settings-actions">
      {game.mode==='career'&&run.unit==='1'&&(outcome(game)!=='failed'||run.studyOnly)&&<button className="gold" onClick={()=>{store.update(nextUnit,false);setFinalTab('summary');close()}}>Continue to Next Unit</button>}

@@ -11,6 +11,10 @@ import './concert.css'
 type Phase='city'|'lobby'|'backstage'|'walk'|'show'|'applause'|'receipt'
 type Song={id:string;title:string;artist:string;src:string}
 const streets=['Studio','The Underpass']
+const openingId='heard-em-say-live'
+const concertTracks=builtInTracks.map(track=>track.id===openingId
+ ? {...track,title:"Heard ’Em Say (Live at Abbey Road)",artist:'Kanye West and John Legend'}
+ : track)
 const showPhases: Phase[]=['backstage','walk','show','applause']
 const money=(value:number)=>value.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0})
 const looks:Record<Outfit,[string,string,string]> = {
@@ -141,8 +145,8 @@ export function ConcertVenue({game,equipped,onFinish,onExit,initialPhase='city'}
  const [phase,setPhase]=useState<Phase>(initialPhase)
  const [location,setLocation]=useState(0)
  const [manager,setManager]=useState(false)
- const [songs,setSongs]=useState<Song[]>(builtInTracks)
- const [setlist,setSetlist]=useState<string[]>([builtInTracks[0]?.id].filter(Boolean))
+ const [songs,setSongs]=useState<Song[]>(concertTracks)
+ const [setlist,setSetlist]=useState<string[]>([(concertTracks.find(track=>track.id===openingId)??concertTracks[0])?.id].filter(Boolean))
  const [selected,setSelected]=useState('')
  const [outfit,setOutfit]=useState(equipped)
  const [lighting,setLighting]=useState('#eb71b2')
@@ -171,7 +175,7 @@ export function ConcertVenue({game,equipped,onFinish,onExit,initialPhase='city'}
   const urls:string[]=[]
   void loadImports().then(imports=>{
    if(!active)return
-   setSongs([...builtInTracks,...imports.map(track=>{
+   setSongs([...concertTracks,...imports.map(track=>{
     const src=URL.createObjectURL(track.file);urls.push(src)
     return {id:track.id,title:track.title,artist:track.artist,src}
    })])

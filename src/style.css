@@ -265,3 +265,5 @@ summary{cursor:pointer;color:var(--gold)}
 .keyword-guide { display: grid; gap: .55rem; margin: .65rem 0; }
 .keyword-guide dt { font-weight: 700; }
 .keyword-guide dd { margin: .15rem 0 0; }
+
+.city-minimap button[aria-pressed=true]::before{content:'◆';font-size:.7rem;color:#efc78c}
