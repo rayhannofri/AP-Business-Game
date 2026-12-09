@@ -1,3 +1,6 @@
+import { validOffice } from './office.ts'
+import { validStudy } from './study.ts'
+import { validRun } from './campaign.ts'
 import { create } from 'zustand'
 import { hasLesson, scenarioFor, type Learning } from './lessons.ts'
 import { topics } from './curriculum.ts'
@@ -32,7 +35,7 @@ export function validCareer(v:unknown):v is Career {
  && Array.isArray(s.items)&&s.items.length<=100&&s.items.every(i=>i&&['shelf','machine','plant','lamp','research'].includes(i.kind)&&[i.id,i.x,i.z,i.turn].every(Number.isSafeInteger)&&i.x>=0&&i.x<9&&i.z>=0&&i.z<6)
  && Array.isArray(s.history)&&s.history.every(l=>l&&ledgerFields.every(k=>Number.isFinite(l[k])))
  && !!s.mastery && typeof s.mastery==='object' && Object.entries(s.mastery).every(([id,m])=>Object.hasOwn(topics,id)&&m&&Number.isSafeInteger(m.attempts)&&Number.isSafeInteger(m.applied))
- && typeof s.last==='string'&&color(s.floor)&&color(s.wall)&&typeof s.expanded==='boolean'&&(s.frq===undefined||typeof s.frq==='string')&&validLearning(s.learning,s)
+ && typeof s.last==='string'&&color(s.floor)&&color(s.wall)&&typeof s.expanded==='boolean'&&(s.frq===undefined||typeof s.frq==='string')&&validLearning(s.learning,s)&&validRun(s.run,s)&&validStudy(s.study)&&validOffice(s.office)
 }
 interface Store {
  slots:(Slot|null)[]; active:number|null; saveError:boolean

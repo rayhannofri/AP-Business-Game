@@ -1,3 +1,5 @@
+import { KeywordFeedback } from './KeywordFeedback'
+import { miniCaseAlternative, miniCaseKeywords, scenarioKeywords } from './question-keywords'
 import { topics } from './curriculum'
 import { unitCost, type Career, type Ledger } from './engine'
 import { lessons, ratingText, scenarioFor, type DecisionId } from './lessons'
@@ -34,7 +36,7 @@ function Calculations({row,game,priceCase}:{row:Ledger;game:Career;priceCase:boo
  </section>
 }
 
-export function DecisionFeedback({id,choice,game,row,canUndo,onContinue,onUndo}:{id:DecisionId;choice:number;game:Career;row:Ledger;canUndo:boolean;onContinue:()=>void;onUndo:()=>void}){
+export function DecisionFeedback({id,choice,game,row,order=[0,1,2,3],canUndo,onContinue,onUndo}:{id:DecisionId;choice:number;game:Career;row:Ledger;order?:number[];canUndo:boolean;onContinue:()=>void;onUndo:()=>void}){
  const lesson=lessons[id]
  const scene=scenarioFor(id)
  const selected=lesson.answers[choice]
@@ -42,25 +44,21 @@ export function DecisionFeedback({id,choice,game,row,canUndo,onContinue,onUndo}:
  return <>
   <section className={`decision-result rating-${selected.rating}`}>
    <small>{ratingText[selected.rating]}</small>
-   <h3>{selected.rating==='best'?'You chose the best answer':`Best answer · ${letter(bestIndex)}. ${scene.choices[bestIndex].label}`}</h3>
+   <h3>{selected.rating==='best'?'You chose the best answer':`Best answer · ${letter(order.indexOf(bestIndex))}. ${scene.choices[bestIndex].label}`}</h3>
    <p>{unitName(scene.topic)} · Topic {scene.topic} · {topics[scene.topic][0]}</p>
    <p>{lesson.priority}</p>
   </section>
+  <KeywordFeedback key={id} keywords={scenarioKeywords(id)}/>
   <section className="answer-breakdown" aria-label="Answer breakdown">
    <h3>Answer breakdown</h3>
    {[bestIndex,...lesson.answers.map((_,i)=>i).filter(i=>i!==bestIndex)].map(i=>{
     const answer=lesson.answers[i]
     return <article key={i} className={`card answer-card rating-${answer.rating}`}>
-     <small>{ratingText[answer.rating]}{i===choice?' · Your answer':''}</small>
-     <h3>{letter(i)}. {scene.choices[i].label}</h3>
+     <small>{i===bestIndex?'Best answer':ratingText[answer.rating]}{i===choice?' · Your answer':''}</small>
+     <h3>{letter(order.indexOf(i))}. {scene.choices[i].label}</h3>
      <p>{answer.why}</p>
     </article>
    })}
-  </section>
-  <section className="card lesson-terms">
-   <h3>AP Business terms</h3>
-   <ul>{lesson.terms.map(term=><li key={term}>{term}</li>)}</ul>
-   <p>{topics[scene.topic][2]}</p><small>Curriculum source · {lesson.source}</small>
   </section>
   <p><strong>Studio outcome</strong> · {game.last}</p>
   <Calculations row={row} game={game} priceCase={id==='prices'}/>
@@ -82,12 +80,14 @@ export function ConceptPractice({id,response,onAnswer,onContinue}:{id:DecisionId
   <p>{practice.prompt}</p>
   <div className="choices">{practice.options.map((text,i)=><button disabled={response!==undefined} key={text} onClick={()=>onAnswer(i)}><span>{letter(i)}</span>{text}{i===response?' · Your answer':''}</button>)}</div>
   {response!==undefined&&<>
+   <KeywordFeedback key={id} keywords={miniCaseKeywords(id,practice.why)}/>
    <article className={`card answer-card rating-${response===practice.answer?'best':'reasonable'}`}>
     <small>{response===practice.answer?'Best choice':'Keep reviewing'}</small>
     <h3>{letter(practice.answer)}. {practice.options[practice.answer]}</h3>
     <p>{practice.why}</p>
     <small>Curriculum source · {lesson.source}</small>
    </article>
+   <section className="answer-breakdown" aria-label="Alternative answers">{practice.options.map((label,i)=>i!==practice.answer&&<article className="card answer-card rating-poor" key={label}><h3>{letter(i)}. {label}</h3><p>{miniCaseAlternative(id,i)}</p></article>)}</section>
    <button className="gold" onClick={onContinue}>Continue</button>
   </>}
  </>

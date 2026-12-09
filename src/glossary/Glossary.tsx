@@ -1,10 +1,21 @@
 import { useState } from 'react'
 import { topics, type Topic } from '../curriculum'
-import { entries, formulas, sources, topicOrder, type Unit } from './data'
+import { entries, formulas, sources, topicOrder, type Unit, type Entry, type Formula } from './data'
 
 const counts=Object.fromEntries((['1','2'] as const).map(unit=>[unit,entries.filter(entry=>entry.topic[0]===unit).length]))
 const sorted=entries.slice().sort((a,b)=>a.term.localeCompare(b.term))
 const clean=(value:string)=>value.toLowerCase().normalize('NFKD').replace(/\p{M}/gu,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim()
+
+export function GlossaryReference({entry}:{entry:Entry|Formula}){
+ const page=entry.page.includes('–')||entry.page.includes(',')?'pp.':'p.'
+ return <>
+  {'term' in entry?<p><strong>{entry.term}</strong> {entry.review&&<span className="revision-review">Review needed</span>} {entry.definition}</p>:<>
+   <p><strong>{entry.name}</strong> {entry.review&&<span className="revision-review">Review needed</span>}</p>
+   {!entry.review&&<p className="revision-equation">{entry.expression}</p>}<p>{entry.variables}</p>
+  </>}
+  <small>{'expression' in entry?`Topic ${entry.topic} · `:''}{sources[entry.source]} · PDF {page} {entry.page}</small>
+ </>
+}
 
 export function Glossary(){
  const [unit,setUnit]=useState<Unit|''>('')
@@ -49,14 +60,11 @@ export function Glossary(){
    const list=visibleWords.filter(e=>e.topic===id)
    return list.length>0&&<section key={id} className="revision-topic"><h3>Topic {id} · {topics[id][0]}</h3>
     <ul>{list.map(entry=><li key={entry.term}>
-     <p><strong>{entry.term}</strong> {entry.review&&<span className="revision-review">Review needed</span>} {entry.definition}</p>
-     <small>{sources[entry.source]} · PDF {entry.page.includes('–')||entry.page.includes(',')?'pp.':'p.'} {entry.page}</small>
+     <GlossaryReference entry={entry}/>
     </li>)}</ul>
    </section>
   }):<section className="revision-topic"><h3>Formulas</h3><ul>{visibleFormulas.map(entry=><li key={entry.name}>
-   <p><strong>{entry.name}</strong> {entry.review&&<span className="revision-review">Review needed</span>}</p>
-   {!entry.review&&<p className="revision-equation">{entry.expression}</p>}
-   <p>{entry.variables}</p><small>Topic {entry.topic} · {sources[entry.source]} · PDF {entry.page.includes(',')?'pp.':'p.'} {entry.page}</small>
+   <GlossaryReference entry={entry}/>
   </li>)}</ul></section>}
  </div>
 }

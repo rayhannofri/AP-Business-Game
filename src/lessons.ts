@@ -1,4 +1,5 @@
 import { scenarios, type Scenario } from './curriculum.ts'
+import { additionalLessons, additionalScenarios } from './campaign-content.ts'
 import type { Career } from './engine.ts'
 
 type Rating = 'best' | 'reasonable' | 'poor'
@@ -15,7 +16,8 @@ const best=(why:string):Explanation=>({rating:'best',why})
 const fair=(why:string):Explanation=>({rating:'reasonable',why})
 const poor=(why:string):Explanation=>({rating:'poor',why})
 
-export const lessons = {
+export const lessons:Record<string,Lesson> = {
+ ...additionalLessons as Record<string,Lesson>,
  prototype:{
   priority:'Find out whether the seam causes discomfort during wear before committing to a full run.',
   terms:['Customer pain point','Validation','Prototype','Minimum viable product'],
@@ -137,7 +139,7 @@ export type Learning = {
 }
 export const decisionIds=Object.keys(lessons) as DecisionId[]
 export const hasLesson=(id:unknown): id is DecisionId=>typeof id==='string'&&Object.hasOwn(lessons,id)
-export const scenarioFor=(id:DecisionId)=>scenarios.find(s=>s.id===id)!
+export const scenarioFor=(id:DecisionId)=>[...scenarios,...additionalScenarios].find(s=>s.id===id)!
 export const ratingText:Record<Rating,string>={best:'Best choice',reasonable:'Reasonable choice',poor:'Poor fit for this decision'}
 
 export function afterDecision(game:Career,scene:Scenario,choice:number):Career {

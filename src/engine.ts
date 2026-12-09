@@ -1,5 +1,8 @@
-import { scenarios, type Topic } from './curriculum.ts'
+import { scenarios, type Topic, type Scenario } from './curriculum.ts'
 
+import { stockByProduct, type Office } from './office.ts'
+import type { Study } from './study.ts'
+import type { Run } from './campaign.ts'
 import type { Learning } from './lessons.ts'
 
 export type Mode = 'career' | 'unit1' | 'unit2' | 'sandbox'
@@ -13,10 +16,10 @@ export const furniture = {
  research:{ name:'Research desk', cost:650, benefit:'+8 campaign relevance', color:'#78a8aa' },
 }
 export type Item = { id:number; kind:ItemKind; x:number; z:number; turn:number; stored?:boolean }
-export type Ledger = { revenue:number; cogs:number; overhead:number; marketing:number; production:number; profit:number; sold:number; made:number; startCash:number; endCash:number; price:number; reach:number; consideration:number; loyal:number; acquired:number }
+export type Ledger = { revenue:number; cogs:number; overhead:number; marketing:number; production:number; profit:number; sold:number; made:number; startCash:number; endCash:number; price:number; reach:number; consideration:number; loyal:number; acquired:number; unfilled?:number }
 export interface Career {
  name:string; mode:Mode; difficulty:Difficulty; week:number; index:number; cash:number; stock:number; trust:number; quality:number; pending:number; price:number; morale:number;
- items:Item[]; nextId:number; history:Ledger[]; mastery:Partial<Record<Topic,{ applied:number; attempts:number }>>; last:string; expanded:boolean; staff:number; wall:string; floor:string; frq?:string; learning?:Learning
+ items:Item[]; nextId:number; history:Ledger[]; mastery:Partial<Record<Topic,{ applied:number; attempts:number }>>; last:string; expanded:boolean; staff:number; wall:string; floor:string; frq?:string; learning?:Learning; run?:Run; study?:Study; office?:Office
 }
 export const unitCost = 65
 export const newCareer = (mode:Mode, difficulty:Difficulty, name:string):Career => ({
@@ -31,33 +34,50 @@ export const level = (s:Career) => Math.min(5, 1+Math.floor(s.history.reduce((su
 export const overhead = (s:Career) => ({Learning:360, Standard:520, Expert:620}[s.difficulty])+s.staff*225+(s.expanded?240:0)
 export const status = (s:Career) => s.cash<0 && s.cash+s.stock*40<overhead(s) ? 'failed' : s.cash<overhead(s) ? 'at risk' : 'open'
 const clamp = (n:number) => Math.max(0,Math.min(100,n))
-export function trade(s:Career, option:number):Career {
- const scene=current(s)
+export function trade(s:Career, option:number, scene=current(s) as Scenario|undefined):Career {
  const pick=scene?.choices[option]
  if (status(s)==='failed' || (scene && !pick)) return s
  const c=pick?.change ?? {batch:38}
- const price=c.price ?? s.price
- const marketing=c.spend ?? 0
+ const office=s.run?s.office:undefined
+ const product=office?.product??'runner'
+ const stock=stockByProduct(s)
+ const currentStock=office?stock[product]:s.stock
+ const price=c.price ?? office?.price ?? s.price
+ const baseSpend=s.run?Math.min(c.spend??0,Math.max(0,s.cash)):c.spend??0
+ const ad=office?.planned?.product===product?office.planned:undefined
+ const adSpend=ad?Math.min(ad.budget,Math.max(0,s.cash-baseSpend-overhead(s))):0
+ const marketing=baseSpend+adSpend
+ const channelRate=ad?.channel==='Social video'?.47:ad?.channel==='Email'?.27:.34
+ const extraReach=Math.floor(adSpend*channelRate)
+ const audienceFit=ad?(ad.audience==='Existing buyers'&&ad.channel==='Email'||ad.audience==='Collectors'&&ad.channel==='Social video'||ad.audience==='Commuters'&&ad.channel==='Retail display'?12:4):0
+ const researchFit=office?.research?.week===s.week?(office.research.sample==='Target buyers'?6:1):0
  const productionBudget=Math.max(0,s.cash-overhead(s)-marketing)
- const made=Math.max(0,Math.min(c.batch??0, 64+s.staff*14+20*count(s,'machine'),capacity(s)-s.stock,Math.floor(productionBudget/unitCost)))
+ const made=Math.max(0,Math.min(office?.quantity??c.batch??0, 64+s.staff*14+20*count(s,'machine'),capacity(s)-s.stock,Math.floor(productionBudget/unitCost)))
  if(marketing>Math.max(0,s.cash))return s
  const quality=clamp(s.quality+(c.quality??0))
  const trust=clamp(s.trust+(c.trust??0))
- const reach=140+Math.floor(trust/3)+(c.reach??0)
- const fit=clamp(25+(c.fit??0)+s.pending+count(s,'research')*8)
+ const reach=140+Math.floor(trust/3)+(c.reach??0)+(s.run?.demand??0)+extraReach
+ const fit=clamp(25+(c.fit??0)+s.pending+count(s,'research')*8+audienceFit+researchFit)
  const consideration=Math.round(reach*(.20+fit/135))
  const appeal=Math.max(.12,.57+(quality+trust-130)/340-(price-140)/245-(s.difficulty==='Expert'?.09:0))
- const sold=Math.max(0,Math.min(s.stock+made,Math.round(consideration*appeal)))
- const loyal=Math.floor(sold*(quality+trust)/240)
+ const orders=Math.max(0,Math.round(consideration*appeal))
+ const sold=Math.min(currentStock+made,orders)
+ const loyal=Math.floor(sold*(quality+trust)/240 * (s.run?Math.max(.64,1-Math.max(0,price-145)/180):1))
  const acquired=sold-Math.min(sold,s.history.at(-1)?.loyal??0)
  const revenue=sold*price
  const cogs=sold*unitCost
  const production=made*unitCost
  const fixed=overhead(s)
  const cash=s.cash+revenue-production-fixed-marketing
- const ledger={revenue,cogs,overhead:fixed,marketing,production,profit:revenue-cogs-fixed-marketing,sold,made,startCash:s.cash,endCash:cash,price,reach,consideration,loyal,acquired}
+ const ledger={revenue,cogs,overhead:fixed,marketing,production,profit:revenue-cogs-fixed-marketing,sold,made,startCash:s.cash,endCash:cash,price,reach,consideration,loyal,acquired,...(s.run?{unfilled:orders-sold}:{})}
+ const baselineFit=clamp(fit-audienceFit)
+ const baselineOrders=Math.round((reach-extraReach)*(.20+baselineFit/135)*appeal)
+ const adSales=adSpend?Math.max(0,sold-Math.min(currentStock+made,baselineOrders)):0
+ const nextOffice=office&&{...office,quantity:undefined,planned:ad?undefined:office.planned,inventory:{...stock,[product]:currentStock+made-sold},
+  ads:ad?[...office.ads,{week:s.week,plan:ad,spend:adSpend,reach:extraReach,sales:adSales,acquired:Math.min(adSales,acquired)}]:office.ads,
+  sales:[...office.sales,{week:s.week,product,sold,made,revenue}]}
  const prior=scene && s.mastery[scene.topic]
- return {...s,week:s.week+1,index:s.index+(scene?1:0),price,cash,stock:s.stock+made-sold,quality,trust,pending:c.delayed??0,
+ return {...s,...(nextOffice?{office:nextOffice}:{}),week:s.week+(s.run?0:1),index:s.index+(scene?1:0),price,cash,stock:s.stock+made-sold,quality,trust,pending:c.delayed??0,
   mastery:scene?{...s.mastery,[scene.topic]:{applied:(prior?.applied??0)+(c.evidence?1:0),attempts:(prior?.attempts??0)+1}}:s.mastery,
   history:[...s.history,ledger],last:pick?.note??'The studio fulfilled this week’s orders at the current price.'}
 }

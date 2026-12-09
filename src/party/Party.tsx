@@ -1,3 +1,4 @@
+import { MusicDock } from '../MusicPlayer'
 import { createClient } from '@supabase/supabase-js'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import type { Action, RoomSummary, Snapshot, Unit } from '../../server/party-game'
@@ -138,8 +139,8 @@ export default function Party({exit}:{exit:()=>void}){
   let step=0
   const id=setInterval(()=>{
    const n=bass[step++%bass.length]
-   tone(n,.047,.95,'sine')
-   if(step%3===0)tone(n*2.01,.023,1.36,'triangle')
+   tone(n,.047,.95,'sine',true)
+   if(step%3===0)tone(n*2.01,.023,1.36,'triangle',true)
   },620)
   return()=>clearInterval(id)
  },[sound])
@@ -147,7 +148,7 @@ export default function Party({exit}:{exit:()=>void}){
  const tense=room?.phase==='playing'&&!room.pop&&seconds<=4
  useEffect(()=>{
   if(!tense||!sound)return
-  const id=setInterval(()=>tone(48,.12,.19,'triangle'),285)
+  const id=setInterval(()=>tone(48,.12,.19,'triangle',true),285)
   return()=>clearInterval(id)
  },[tense,sound])
  async function send(action:Action){
@@ -193,6 +194,7 @@ export default function Party({exit}:{exit:()=>void}){
     <button onClick={()=>setHelp(h=>!h)} aria-expanded={help}>How to Play</button>
     <button aria-pressed={sound} onClick={()=>{if(!sound)tone(113,.06,.32);setSound(v=>!v)}}>Sound {sound?'on':'off'}</button>
    </div>
+   <MusicDock/>
   </header>
   {help&&<section className="puffer-how" aria-label="How to Play">
    <div><h2>How to Play</h2><button onClick={()=>setHelp(false)} aria-label="Close instructions">×</button></div>

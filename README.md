@@ -50,3 +50,8 @@ For public multiplayer, use a Vercel deployment with a Supabase project:
 3. Deploy and confirm that `POST /api/party` with `{"action":"list"}` returns a room list. Join the deployed URL from two sessions, then test creating and joining a room, entering answers, timing out, reconnecting, and starting a rematch.
 
 The server validates answers and deadlines and conditionally updates the database row by its version. Browsers interpolate the countdown, fetch an authoritative snapshot after Realtime notifications, and poll as a fallback. The next state request processes an expired turn. A party without an active connection resumes timeout processing when a player reconnects. Private rooms can be joined by anyone with the invite code. The lobby uses nicknames and has no chat. The `vite preview` command serves only the frontend build. Use `npm run dev` to run a local party or deploy the Vercel function with Supabase to play over the internet.
+### Music library
+
+Add licensed or original MP3s to `src/music/` using distinct filenames. The game registers them automatically on the next development server restart or production build. Set the title, artist and front cover in the file’s ID3 tags to display them in the vinyl widget.
+
+Players can open **Music library** in the widget to import MP3s and create playlists. Imported files and their artwork stay in IndexedDB on the current browser and site. Playlist and playback preferences are saved on the same browser.

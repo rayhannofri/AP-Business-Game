@@ -100,7 +100,7 @@ function Floor({w,color}:{w:number;color:string}){
  <mesh position={[0,.002,0]} rotation={[-Math.PI/2,0,0]} receiveShadow><planeGeometry args={[w,6]}/><meshStandardMaterial map={tex}/></mesh></>
 }
 const colors=['#b88968','#d8bc8c','#918672','#78897b','#817367']
-function Room({game,goal,placing,onPlace,onPick,board,angle,outfit,rackHover,onRackHover,onWardrobe}:{game:Career;angle:number;outfit?:Outfit;rackHover:boolean;onRackHover:(hover:boolean)=>void;onWardrobe:()=>void;goal:()=>void;placing:{kind:ItemKind;id?:number;turn:number}|null;onPlace:(x:number,z:number)=>void;onPick:(i:Item)=>void;board:boolean}){
+function Room({game,goal,placing,onPlace,onPick,board,angle,outfit,rackHover,onRackHover,onWardrobe,onComputer}:{game:Career;onComputer?:()=>void;angle:number;outfit?:Outfit;rackHover:boolean;onRackHover:(hover:boolean)=>void;onWardrobe:()=>void;goal:()=>void;placing:{kind:ItemKind;id?:number;turn:number}|null;onPlace:(x:number,z:number)=>void;onPick:(i:Item)=>void;board:boolean}){
  const w=game.expanded?9:7
  const view=((angle%4)+4)%4
  const back=view===0||view===3
@@ -181,7 +181,7 @@ function Room({game,goal,placing,onPlace,onPick,board,angle,outfit,rackHover,onR
  {[-.4,0,.42].map((x,i)=><group key={x} position={[x,i===1?-.13:.13,.092]} rotation={[0,0,i===1?.15:-.1]}><Box p={[0,0,0]} s={[.29,.38,.015]} c={i===1?'#e1b477':'#e4cfaa'}/><Box p={[0,.06,.01]} s={[.19,.023,.008]} c="#8c6c55"/><Box p={[-.03,-.04,.01]} s={[.14,.02,.008]} c="#8c6c55"/></group>)}
  </group>
  </>}
- <group position={[xx(2),0,zz(0)+.15]}><Table width={2.37}/><Monitor p={[-.37,.89,-.08]}/><Shoe p={[.57,.88,.08]} r={.3}/><Plant p={[.97,.88,-.12]} small/></group>
+ <group position={[xx(2),0,zz(0)+.15]}><Table width={2.37}/><Clickable action={board||placing?undefined:onComputer}><group name="Office computer" position={[-.37,.89,-.08]}><Monitor p={[0,0,0]}/></group></Clickable><Shoe p={[.57,.88,.08]} r={.3}/><Plant p={[.97,.88,-.12]} small/></group>
  <Clickable action={yeezy&&!placing&&!board?workAtDesk:undefined}><group position={[deskX,0,deskZ]}><Box p={[0,.39,0]} s={[.44,.12,.42]} c="#594c40"/><Box p={[0,.62,.19]} s={[.44,.41,.12]} c="#675749"/><Box p={[0,.19,0]} s={[.09,.36,.09]} c={steel}/><Box p={[0,.055,0]} s={[.43,.07,.11]} c={steel}/></group></Clickable>
  <group position={[xx(5)+.27,0,-2.44]}><Table width={1.63}/><Stitch p={[.27,.88,-.02]}/><Box p={[-.47,.91,.08]} s={[.35,.07,.29]} c="#a67860"/><Box p={[-.49,.962,.06]} s={[.32,.035,.23]} c="#ccaf8a"/></group>
  <group name="Clothing rack" position={[xx(0)-.20,0,-.15]} rotation={[0,Math.PI/2,0]}>
@@ -215,15 +215,19 @@ function Room({game,goal,placing,onPlace,onPick,board,angle,outfit,rackHover,onR
  <mesh rotation={[-Math.PI/2,0,0]} position={[0,-.37,0]} receiveShadow><planeGeometry args={[65,65]}/><shadowMaterial opacity={.25}/></mesh>
  </>
 }
-function Camera({zoom,angle,pan}:{zoom:number;angle:number;pan:number}){
+function Camera({zoom,angle,pan,computerFocus,wide}:{zoom:number;angle:number;pan:number;computerFocus:boolean;wide:boolean}){
  const {camera,size}=useThree()
+ const focus=useRef(new Vector3(0,.64,0))
+ const look=useRef(new Vector3())
  const target=useMemo(()=>new Vector3(),[])
  useFrame(()=>{
   const az=.77+angle*Math.PI/2
   target.set(Math.sin(az)*13,10.4,Math.cos(az)*13)
   camera.position.lerp(target,.14)
-  camera.lookAt(0,.64+pan,0)
-  const desired=Math.min(size.width/12.3,size.height/9.25)*zoom
+  look.current.set(computerFocus?(wide?-2.37:-1.37):0,computerFocus?1.17:.64+pan,computerFocus?-2.37:0)
+  focus.current.lerp(look.current,.13)
+  camera.lookAt(focus.current)
+  const desired=Math.min(size.width/12.3,size.height/9.25)*(computerFocus?2.15:zoom)
   camera.zoom+=(desired-camera.zoom)*.16
   camera.updateProjectionMatrix()
  })
@@ -247,13 +251,74 @@ function Traffic({i}:{i:number}){
  useFrame(({clock})=>{if(r.current)r.current.position.x=((clock.elapsedTime*(.65+i*.1)+i*2.9)%13)-6.5})
  return <group ref={r} position={[0,0,i%2?2.78:4.05]}><Box p={[0,.14,0]} s={[.55,.20,.30]} c={i%2?'#c49764':'#708b83'}/><Box p={[.02,.27,0]} s={[.28,.13,.27]} c="#9ea39a"/><Box p={[.282,.14,.09]} s={[.015,.055,.07]} c="#ffdfad" glow/></group>
 }
-export function Studio({game,quality,night,zoom,angle,pan,...props}:{game?:Career;quality:boolean;night:boolean;zoom:number;angle:number;pan:number} & Omit<Parameters<typeof Room>[0],'game'|'angle'>){
+export function Studio({game,quality,night,zoom,angle,pan,computerFocus=false,...props}:{computerFocus?:boolean;game?:Career;quality:boolean;night:boolean;zoom:number;angle:number;pan:number} & Omit<Parameters<typeof Room>[0],'game'|'angle'>){
  return <Canvas orthographic camera={{position:[9,9,12],zoom:50,near:.1,far:90}} dpr={quality?1:.66} shadows={quality} gl={{antialias:false}} fallback={<p className="fallback">3D rendering is unavailable. Use the decision and management controls to continue.</p>}>
  <color attach="background" args={[night?'#202928':'#37423d']}/>
  <ambientLight intensity={night?.95:1.53}/>
  <directionalLight position={[3,7,5]} intensity={night?2.1:2.9} color={night?'#eeb77b':'#ffe0ae'} castShadow={quality} shadow-mapSize={[1024,1024]} shadow-camera-left={-10} shadow-camera-right={10} shadow-camera-top={10} shadow-camera-bottom={-10} shadow-normalBias={.035}/>
  <directionalLight position={[-3,4,-6]} intensity={.8} color="#adcfc2"/>
- <Camera zoom={zoom} angle={angle} pan={pan}/>
+ <Camera zoom={zoom} angle={angle} pan={pan} computerFocus={computerFocus} wide={Boolean(game?.expanded)}/>
  {game?<Room game={game} angle={angle} {...props}/>:<City/>}
  </Canvas>
+}
+
+function Storefront({ending,brand}:{ending:'successful'|'average'|'failed';brand:string}){
+ const {camera,size}=useThree()
+ const light=useRef<import('three').AmbientLight>(null)
+ const failed=ending==='failed',busy=ending==='successful'
+ useFrame(({clock})=>{
+  const motion=matchMedia('(prefers-reduced-motion: reduce)').matches?1:Math.min(1,clock.elapsedTime/7)
+  camera.position.set(10-5*motion,6-2*motion,13-2*motion)
+  camera.lookAt(0,1,0)
+  camera.zoom=Math.min(size.width/10,size.height/5.75)
+  camera.updateProjectionMatrix()
+  if(light.current)light.current.intensity=failed?Math.max(.34,1.4-clock.elapsedTime*.24):busy?2.0:1.15
+ })
+ const collectible=brand.toLowerCase().includes('pokémon')||brand.toLowerCase().includes('labubu')
+ return <>
+  <ambientLight ref={light} intensity={1.4}/>
+  <directionalLight position={[3,6,5]} intensity={failed?.3:1.6} color="#ffe3be"/>
+  <Box p={[0,-.13,0]} s={[9,.22,7]} c="#4c5d52"/>
+  <Box p={[0,.01,2]} s={[8.8,.05,2.4]} c="#758074"/>
+  {Array.from({length:9},(_,i)=><Box key={i} p={[-4+i,0,2]} s={[.025,.08,2.4]} c="#536960"/>)}
+  <Box p={[0,1.43,-1.65]} s={[6.9,2.9,.19]} c="#5e7166"/>
+  {[-1,1].map(side=><group key={side} position={[side*3.3,0,0]}>
+   <Box p={[0,1.4,-.55]} s={[.2,2.85,2.25]} c="#596c63"/>
+   <Box p={[0,1.4,1.22]} s={[.27,2.85,.31]} c="#344b49"/>
+  </group>)}
+  <Box p={[0,2.91,.55]} s={[7.15,.27,1.6]} c="#2f4543"/>
+  <Box p={[0,2.81,1.37]} s={[6.3,.29,.11]} c={failed?'#655142':'#d7ad72'} glow={!failed}/>
+  <Box p={[0,.01,-.28]} s={[6.4,.1,3.05]} c="#ab8868"/>
+  <Box p={[2.1,.46,-.56]} s={[1.34,.91,.54]} c="#536e60"/>
+  {[.42,.78,1.13].flatMap(y=>[-2.22,-.98,1.3].map(x=><group key={x+','+y} position={[x,y,-1.2]}>
+   <Box p={[0,0,0]} s={[1.12,.07,.46]} c="#a78463"/>
+   {(busy||y<.8)&&[-.26,.26].map(z=>collectible?<Carton key={z} p={[z,.04,0]} size={.26}/>:<Shoe key={z} p={[z,.04,0]} c={y>.7?'#d1b28d':'#7d9291'}/>)}
+  </group>))}
+  {!failed&&<Character p={[2.16,0,-1]} jacket="#728d87" skin="#bb8665" hair="#2c2626"/>}
+  {!failed&&Array.from({length:busy?8:2},(_,i)=><Shopper key={i} i={i} many={busy}/>)}
+  {failed&&<Box p={[0,1.29,1.29]} s={[1.38,2.55,.08]} c="#42524c"/>}
+ </>
+}
+function Shopper({i,many}:{i:number;many:boolean}){
+ const ref=useRef<Group>(null)
+ const purchase=useRef<Group>(null)
+ useFrame(({clock})=>{
+  if(!ref.current)return
+  const t=(clock.elapsedTime*.42+i*.79)%(many?8:6)
+  const points=[[-3.9,2.25],[-1.6,2.25],[0,2.25],[0,.6],[-.75,-.25],[1.8,-.25],[.7,.8],[2.7,2.35],[4.1,2.35]]
+  const j=Math.floor(t),a=points[j],b=points[j+1],u=t-j
+  ref.current.position.set(a[0]+(b[0]-a[0])*u,0,a[1]+(b[1]-a[1])*u)
+  ref.current.rotation.y=Math.atan2(b[0]-a[0],b[1]-a[1])
+  if(purchase.current)purchase.current.visible=t>=5.1
+ })
+ return <group ref={ref}><Character p={[0,0,0]} jacket={['#9c856a','#7e9290','#a8726e','#83866f'][i%4]} skin={i%2?'#a8765f':'#cb9474'} hair="#372d2a" walking seed={i}/><group ref={purchase} visible={false}><Carton p={[.29,.2,.15]} size={.25}/></group></group>
+}
+export function BusinessCinematic({ending,brand}:{ending:'successful'|'average'|'failed';brand:string}){
+ return <section className={`business-cinematic cinematic-${ending}`} aria-label={`${ending} business storefront cinematic`}>
+  <Canvas orthographic dpr={.85} gl={{antialias:false}} fallback={<p className="fallback">Storefront preview requires 3D rendering.</p>}>
+   <color attach="background" args={[ending==='failed'?'#26352f':'#526961']}/>
+   <Storefront ending={ending} brand={brand}/>
+  </Canvas>
+  <span className="cinematic-sign">{ending==='failed'?'CLOSED':brand.toUpperCase()}</span>
+ </section>
 }
