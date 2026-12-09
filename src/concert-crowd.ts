@@ -7,7 +7,7 @@ export const crowdActions = {
  thanks: {label:'Thank the Crowd', key:'T', code:'KeyT', boost:16, duration:2.8, response:'The audience applauds.'},
 } as const
 export type CrowdAction = keyof typeof crowdActions
-export type CrowdVisual = {action?:CrowdAction; strength:number; peak:boolean}
+export type CrowdVisual = {action?:CrowdAction; strength:number; peak:boolean; hands?:boolean; phones?:boolean}
 export type CrowdCue = CrowdAction|'peak'
 export const crowdCooldown = 1.8
 export const peakDuration = 4

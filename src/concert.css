@@ -42,3 +42,5 @@
 .concert-crowd button[aria-disabled="true"]{opacity:.64}
 .concert-crowd kbd{margin-inline-start:.15rem;padding:.08rem .24rem;color:#ffd9ea;background:#201623;border-radius:.2rem;font-size:.78em}
 .concert-crowd-response{min-height:1em;font-size:.82rem;color:#efbed5}
+
+.concert-crowd button[aria-pressed="true"]{border-color:#ffd591;color:#ffd591}

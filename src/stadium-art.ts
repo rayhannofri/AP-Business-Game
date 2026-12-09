@@ -11,7 +11,7 @@ export function stadiumArt(ctx:CanvasRenderingContext2D,id:VenueId,time:number,e
  const tilt=Math.sin(time*.32)*12
  const platform=globe?0:Math.sin(time*.9)*8
  const glow=.19+energy*.42+(cue.peak?.21:0)
- const phones=effect==='phones'||cue.action==='phones'
+ const phones=cue.phones??effect==='phones'
  for(let deck=0;deck<4;deck++){
   const y=83+deck*25
   fill(globe?'#132444':'#241928',0,y,480,21)
@@ -24,7 +24,7 @@ export function stadiumArt(ctx:CanvasRenderingContext2D,id:VenueId,time:number,e
   const jump=cue.peak?Math.round((Math.sin(time*8+y*.04)+1)*2):Math.floor(time*4+i)%7===0?2+cue.strength*3:0
   const phone=phones&&i%5===0
   fill(phone||pulse<3?'#d3eaff':pulse<8?'#6586b5':globe?'#293858':'#392b3c',x,y-jump,phone?2:y>190?2:1,phone?2:1)
-  if(cue.strength>.2&&i%5===0)fill(phone?'#ffffff':'#b9aed4',x,y-jump-2,1,2)
+  if((cue.hands||cue.strength>.2)&&i%5===0)fill(phone?'#ffffff':'#b9aed4',x,y-jump-2,1,2)
  }
  if(globe){
   ctx.save();ctx.beginPath();ctx.arc(240,129,94,0,Math.PI*2);ctx.clip()

@@ -71,7 +71,7 @@ function VenueArt({phase,location,lighting,outfit,energy,crowdVisual,beatClock,p
    const cue=reaction.current?.()??quietCrowd
    const energy=phase==='show'?meter.current():0
    const beat=Math.min(1,energy+cue.strength*.7)
-   const phones=effect==='phones'||cue.action==='phones'
+   const phones=cue.phones??effect==='phones'
    const camera=reduced?0:cue.strength
    // Hold each position for most of the phrase, then walk to the next mark.
    const marks=[0,-1,0,1]
@@ -83,7 +83,7 @@ function VenueArt({phase,location,lighting,outfit,energy,crowdVisual,beatClock,p
     ? marks[(phrase+3)%4]*(1-step)+marks[phrase%4]*step
     : 0
    const walkTime=phase==='walk'||(moving&&progress<1)?t:0
-   const gesture=cue.peak&&cue.action!=='hype'?'hands':cue.action
+   const gesture=cue.action??(cue.peak||cue.hands?'hands':undefined)
    box(0,0,480,244,'#171123')
    if((venueId==='globe'||venueId==='floating')&&['walk','show','applause'].includes(phase)){
     ctx!.save()
@@ -180,7 +180,7 @@ box(67,119,348,27,'#5b374e');box(71,120,343,4,lighting)
     const jump=dance?Math.round((Math.sin(t*7+(cue.peak?row*.28:i*1.7))+1)*(1+beat*3+cue.strength*2)):0
     const y=139+row*(venueId==='underpass'?10:7)-jump
     box(x,y+5,13,7,shirts[(i*13)%5]);box(x+3,y,7,7,skins[(i*11)%4]);box(x+2,y,9,2,'#261c2a')
-    if(dance&&(i+Math.floor(t*3))%7<(cue.peak||cue.action==='hands'?6:cue.strength>.2?4:2)){
+    if(dance&&(i+Math.floor(t*3))%7<(cue.peak||cue.hands?6:cue.strength>.2?4:2)){
      const clap=cue.action==='thanks'&&Math.floor(t*11+i)%2===0
      box(clap?x+4:x-1,y-3,2,10,skins[i%4]);box(clap?x+6:x+13,y-2,2,9,skins[i%4])
     }
@@ -254,6 +254,7 @@ export function ConcertVenue({venueId,game,equipped,onFinish,onExit,experience,o
  const [song,setSong]=useState(0)
  const [rhythmPass,setRhythmPass]=useState(0)
  const [hype,setHype]=useState(initialHype)
+ const [toggles,setToggles]=useState({hands:false,phones:false})
  const [cooling,setCooling]=useState(false)
  const [crowdMessage,setCrowdMessage]=useState('')
  const [atPeak,setAtPeak]=useState(false)
@@ -467,7 +468,13 @@ export function ConcertVenue({venueId,game,equipped,onFinish,onExit,experience,o
  }
 
  function interact(action:CrowdAction){
-  if(phase!=='show'||paused||performance.current?.settled||cooldownUntil.current||peakUntil.current)return
+  if(phase!=='show'||paused||performance.current?.settled)return
+  if(action==='hands'||action==='phones'){
+   const enabled=!toggles[action]
+   setToggles(current=>({...current,[action]:enabled}))
+   setCrowdMessage(enabled?crowdActions[action].response:action==='hands'?'The crowd lowers their hands.':'The crowd turns off their lights.')
+   if(!enabled||cooldownUntil.current||peakUntil.current)return
+  }else if(cooldownUntil.current||peakUntil.current)return
   const cue=crowdActions[action]
   cooldownUntil.current=crowdClock.current+crowdCooldown
   actionCue.current={action,until:crowdClock.current+cue.duration}
@@ -482,7 +489,7 @@ export function ConcertVenue({venueId,game,equipped,onFinish,onExit,experience,o
   const time=crowdClock.current
   const cue=actionCue.current
   const remaining=cue?cue.until-time:0
-  return {action:remaining>0?cue?.action:undefined,strength:Math.max(0,Math.min(1,Math.max(remaining,peakUntil.current-time))),peak:peakUntil.current>0}
+  return {hands:toggles.hands,phones:toggles.phones,action:remaining>0&&(cue?.action==='hype'||cue?.action==='thanks')?cue.action:undefined,strength:Math.max(0,Math.min(1,Math.max(remaining,peakUntil.current-time))),peak:peakUntil.current>0}
  }
 
  function begin(instant=false){
@@ -504,7 +511,7 @@ export function ConcertVenue({venueId,game,equipped,onFinish,onExit,experience,o
   performance.current={week:game.week,plan:{tracks:queue.map(({id,title})=>({id,title:title.slice(0,200)})),outfit,lights:lighting,venue:venueId,effect},queue,settled:false}
   between.current=false;latestRhythm.current=null;setRhythmResults({});setSong(0);
   crowdMeter.current=initialHype;crowdClock.current=0;cooldownUntil.current=0;peakUntil.current=0;actionCue.current=null;nextHighlight.current=0;averageEnergy.current=0
-  setHype(initialHype);setCooling(false);setAtPeak(false);setCrowdMessage('');setError('');setPaused(false);setSpeed(1);montage.current=0
+  setToggles({hands:false,phones:effect==='phones'});setHype(initialHype);setCooling(false);setAtPeak(false);setCrowdMessage('');setError('');setPaused(false);setSpeed(1);montage.current=0
   if(instant||experience==='instant')settle()
   else moveTo('backstage')
  }
@@ -534,7 +541,8 @@ export function ConcertVenue({venueId,game,equipped,onFinish,onExit,experience,o
    <div className="concert-actions" role="group" aria-label="Crowd actions">
     {(Object.keys(crowdActions) as CrowdAction[]).map(action=>{
      const cue=crowdActions[action]
-     return <button key={action} aria-disabled={paused||cooling||atPeak} aria-keyshortcuts={cue.key} onClick={()=>interact(action)}>{cue.label} <kbd>{cue.key}</kbd></button>
+     const toggle=action==='hands'||action==='phones'
+     return <button key={action} aria-pressed={toggle?toggles[action]:undefined} aria-disabled={paused||(!toggle&&(cooling||atPeak))} aria-keyshortcuts={cue.key} onClick={()=>interact(action)}>{cue.label} <kbd>{cue.key}</kbd></button>
     })}
    </div>
    <div className="concert-crowd-response" role="status">{crowdMessage}</div>
