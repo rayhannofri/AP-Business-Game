@@ -45,7 +45,7 @@ export function stadiumArt(ctx:CanvasRenderingContext2D,id:VenueId,time:number,e
   }
   ctx.globalAlpha=1
   fill('#141a30',174,202,132,7);fill(light,176,202,128,2)
-  performer(240+Math.sin(time*.8)*14,186+(cue.action==='thanks'?3:0))
+  performer(240,186+(cue.action==='thanks'?3:0))
  }else{
   const y=68+platform+tilt
   ctx.strokeStyle='#b58c73';ctx.lineWidth=1
@@ -56,8 +56,7 @@ export function stadiumArt(ctx:CanvasRenderingContext2D,id:VenueId,time:number,e
   const beam=ctx.createLinearGradient(0,y-48,0,y+5)
   beam.addColorStop(0,'#ff9f3900');beam.addColorStop(1,'#ffb45ebd')
   ctx.globalAlpha=glow;ctx.fillStyle=beam;ctx.beginPath();ctx.moveTo(215,y-54);ctx.lineTo(258,y-54);ctx.lineTo(279,y);ctx.lineTo(195,y);ctx.fill();ctx.globalAlpha=1
-  const x=237+Math.sin(time)*10
-  performer(x,y-16+(cue.action==='thanks'?3:0))
+  performer(237,y-16+(cue.action==='thanks'?3:0))
  }
  for(let i=0;i<5;i++){
   ctx.globalAlpha=glow*(effect==='fog'?.8:.4)

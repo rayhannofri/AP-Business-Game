@@ -16,6 +16,8 @@ import './concert.css'
 type Phase='city'|'lobby'|'backstage'|'walk'|'show'|'applause'|'receipt'
 const quietCrowd: CrowdVisual={strength:0,peak:false}
 const initialHype=16
+const stageMovementKey='empire-concert-stage-movement'
+type StageMovement='walk'|'still'
 type Song={id:string;title:string;artist:string;src:string}
 const streets=['Studio','The Underpass']
 const openingId='heard-em-say-live'
@@ -29,7 +31,7 @@ const looks:Record<Outfit,[string,string,string]> = {
  heartbreak:['#85808c','#c4bdc9','#4f4a55'],donda:['#d43948','#8d1d36','#af293e'],
 }
 
-function VenueArt({phase,location,lighting,outfit,energy,crowdVisual,beatClock,phaseTime,venueId,effect='standard'}:{venueId:VenueId;effect?:string;phase:Phase;location:number;lighting:string;outfit:Outfit;energy:()=>number;crowdVisual?:()=>CrowdVisual;beatClock:()=>number;phaseTime?:()=>number}){
+function VenueArt({phase,location,lighting,outfit,energy,crowdVisual,beatClock,phaseTime,venueId,movement='walk',effect='standard'}:{venueId:VenueId;movement?:StageMovement;effect?:string;phase:Phase;location:number;lighting:string;outfit:Outfit;energy:()=>number;crowdVisual?:()=>CrowdVisual;beatClock:()=>number;phaseTime?:()=>number}){
  const venue=venues[venueId]
  const canvas=useRef<HTMLCanvasElement>(null)
  const meter=useRef(energy)
@@ -71,12 +73,22 @@ function VenueArt({phase,location,lighting,outfit,energy,crowdVisual,beatClock,p
    const beat=Math.min(1,energy+cue.strength*.7)
    const phones=effect==='phones'||cue.action==='phones'
    const camera=reduced?0:cue.strength
+   // Hold each position for most of the phrase, then walk to the next mark.
+   const marks=[0,-1,0,1]
+   const phrase=Math.floor(t/12)
+   const progress=Math.min(1,(t%12)/2)
+   const step=progress*progress*(3-2*progress)
+   const moving=phase==='show'&&movement==='walk'&&!reduced&&phrase>0
+   const position=moving
+    ? marks[(phrase+3)%4]*(1-step)+marks[phrase%4]*step
+    : 0
+   const walkTime=phase==='walk'||(moving&&progress<1)?t:0
    const gesture=cue.peak&&cue.action!=='hype'?'hands':cue.action
    box(0,0,480,244,'#171123')
    if((venueId==='globe'||venueId==='floating')&&['walk','show','applause'].includes(phase)){
     ctx!.save()
     if(camera){ctx!.translate(240+Math.sin(t*10)*camera*2,122);ctx!.scale(1+camera*.035,1+camera*.035);ctx!.translate(-240,-122)}
-    stadiumArt(ctx!,venueId,t,beat,lighting,effect,cue,(x,y)=>figure(x,y,t,gesture))
+    stadiumArt(ctx!,venueId,t,beat,lighting,effect,cue,(x,y)=>figure(x+position*18,y,walkTime,gesture))
     ctx!.restore()
     return
    }
@@ -156,9 +168,9 @@ box(67,119,348,27,'#5b374e');box(71,120,343,4,lighting)
      ctx!.fillStyle='#ffc77c44';ctx!.beginPath();ctx!.moveTo(376,13);ctx!.lineTo(336,121);ctx!.lineTo(440,121);ctx!.closePath();ctx!.fill()
     }
     pianoDuet(ctx!,t,beat,phase==='walk',cue.action==='hype'||cue.peak)
-    if(phase!=='walk'||t>=1.65)figure(phase==='walk'?78+Math.min(1,(t-1.65)/2)*155:233+Math.sin(t*.8)*28,gesture==='thanks'?105:102,phase==='walk'||phase==='show'?t:0,gesture)
+    if(phase!=='walk'||t>=1.65)figure(phase==='walk'?78+Math.min(1,(t-1.65)/2)*155:233+position*28,gesture==='thanks'?105:102,walkTime,gesture)
     box(189,125,25,7,'#221b22');box(306,125,25,7,'#221b22')
-   }else figure(phase==='walk'?74+Math.min(1,t/2.7)*159:233,gesture==='thanks'?105:102,phase==='walk'||phase==='show'?t:0,gesture)
+   }else figure(phase==='walk'?74+Math.min(1,t/2.7)*159:233+position*34,gesture==='thanks'?105:102,walkTime,gesture)
    ctx!.restore()
    const skins=['#bd845f','#81523f','#d09a77','#a2614e']
    const shirts=['#795589','#ae506e','#61728e','#996a58','#3f6970']
@@ -185,7 +197,7 @@ box(67,119,348,27,'#5b374e');box(71,120,343,4,lighting)
   }
   frame=requestAnimationFrame(draw)
   return ()=>cancelAnimationFrame(frame)
- },[phase,location,lighting,outfit,venue,venueId,effect])
+ },[phase,location,lighting,outfit,venue,venueId,effect,movement])
  return <canvas className="concert-art" ref={canvas} width={480} height={244} role="img" aria-label={phase==='city'?`Animated exterior of ${venue.name}`:phase==='lobby'||phase==='backstage'?'Venue dressing room and merchandise counter':`Stage and animated crowd at ${venue.name}`}/>
 }
 
@@ -225,6 +237,9 @@ export function ConcertHistory({game}:{game:Career}){
 
 export function ConcertVenue({venueId,game,equipped,onFinish,onExit,experience,onExperience,volume,onVolume,crowdVolume,onCrowdVolume,ambience,onAmbience,initialPhase='city'}:{venueId:VenueId;game:Career;equipped:Outfit;initialPhase?:'city'|'lobby';onFinish:(week:number,plan:ConcertPlan)=>void;onExit:()=>void;experience:ConcertExperience;onExperience:(value:ConcertExperience)=>void;volume:number;onVolume:(value:number)=>void;crowdVolume:number;onCrowdVolume:(value:number)=>void;ambience:number;onAmbience:(value:number)=>void}){
  const venue=venues[venueId]
+ const [movement,setMovement]=useState<StageMovement>(()=>{
+  try{return localStorage.getItem(stageMovementKey)==='still'?'still':'walk'}catch{return 'walk'}
+ })
  const [effect,setEffect]=useState<ConcertPlan['effect']>('standard')
  const [milestone,setMilestone]=useState<VenueId>()
  const [previewStage,setPreviewStage]=useState(false)
@@ -494,6 +509,14 @@ export function ConcertVenue({venueId,game,equipped,onFinish,onExit,experience,o
   else moveTo('backstage')
  }
 
+ const movementSelect=<label>Stage movement <select value={movement} onChange={event=>{
+  const value:StageMovement=event.target.value==='still'?'still':'walk'
+  setMovement(value)
+  try{localStorage.setItem(stageMovementKey,value)}catch{/* The selection still applies for this session. */}
+ }}>
+  <option value="walk">Walk around</option><option value="still">Stay at the mic</option>
+ </select></label>
+
  return <div className="concert">
   <div className="concert-heading"><div><small>LIVE MUSIC · WEEK {game.week}</small><h3>{phase==='city'?'Entertainment district':venue.name}</h3></div><span>{phase==='city'?'Night street':`${venue.capacity} capacity`}</span></div>
   {inShow&&<div ref={controls} className="concert-actions concert-controls" role="group" aria-label="Concert playback">
@@ -501,6 +524,7 @@ export function ConcertVenue({venueId,game,equipped,onFinish,onExit,experience,o
    <button disabled={phase!=='show'} onClick={()=>advance(true)}>Skip Song</button>
    <button aria-pressed={speed>1} onClick={()=>setSpeed(value=>value===1?2:1)}>{speed>1?'Fast Forward · 2×':'Fast Forward'}</button>
    <button onClick={()=>setPaused(value=>!value)}>{paused?'Resume':'Pause'}</button>
+   {movementSelect}
    <label>Music volume <input type="range" min="0" max="1" step=".01" value={volume} onChange={event=>onVolume(+event.target.value)}/></label>
    <label>Crowd volume <input type="range" min="0" max="1" step=".01" value={crowdVolume} onChange={event=>onCrowdVolume(+event.target.value)}/></label>
    <label>Environment volume <input type="range" min="0" max="1" step=".01" value={ambience} onChange={event=>onAmbience(+event.target.value)}/></label>
@@ -515,7 +539,7 @@ export function ConcertVenue({venueId,game,equipped,onFinish,onExit,experience,o
    </div>
    <div className="concert-crowd-response" role="status">{crowdMessage}</div>
   </section>}
-  {phase!=='receipt'&&<div className="concert-stage"><VenueArt venueId={venueId} effect={effect} phase={phase} location={location} lighting={lighting} outfit={outfit} energy={()=>Math.min(1,measure()+(latestRhythm.current?.combo??0)*.012)} crowdVisual={inShow?visualCrowd:undefined} beatClock={()=>player.current?.currentTime??0} phaseTime={inShow?()=>elapsed.current:undefined}/>
+  {phase!=='receipt'&&<div className="concert-stage"><VenueArt venueId={venueId} effect={effect} movement={movement} phase={phase} location={location} lighting={lighting} outfit={outfit} energy={()=>Math.min(1,measure()+(latestRhythm.current?.combo??0)*.012)} crowdVisual={inShow?visualCrowd:undefined} beatClock={()=>player.current?.currentTime??0} phaseTime={inShow?()=>elapsed.current:undefined}/>
    {phase==='show'&&rhythm!=='watch'&&activeSong&&<ConcertRhythm key={song+':'+rhythmPass} song={activeSong} media={player} difficulty={rhythm}
     offset={offset} size={targetSize} reduced={reduceRhythm} hitVolume={hitVolume}
     onStats={stats=>{const previous=latestRhythm.current?.combo??0;latestRhythm.current=stats;if(stats.combo>previous&&stats.combo%5===0)raiseHype(10)}}/>}
