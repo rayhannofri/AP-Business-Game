@@ -23,9 +23,14 @@ function saveSeat(seat:Session|null){
  try{if(seat)sessionStorage.setItem(secretSlot,JSON.stringify(seat));else sessionStorage.removeItem(secretSlot)}catch{/* In-memory seat still works. */}
 }
 async function request(action:Action){
- const response=await fetch('/api/party',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(action),signal:AbortSignal.timeout(8500)})
+ let response:Response
+ try{
+  response=await fetch('/api/party',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(action),signal:AbortSignal.timeout(8500)})
+ }catch{
+  throw new Error('Could not reach the party server. Try again in a moment.')
+ }
  let data:Reply
- try{data=await response.json()}catch{throw new Error('The party endpoint is unavailable.',{cause:response.status})}
+ try{data=await response.json()}catch{throw new Error('The party server is unavailable. Try again in a moment.',{cause:response.status})}
  if(!response.ok)throw new Error(data.error??'The party server did not respond.',{cause:response.status})
  return data
 }
@@ -59,6 +64,7 @@ export default function Party({exit}:{exit:()=>void}){
  const [session,setSession]=useState(resume)
  const [room,setRoom]=useState<Snapshot|null>(null)
  const [publicRooms,setPublicRooms]=useState<RoomSummary[]>([])
+ const [roomListStatus,setRoomListStatus]=useState<'loading'|'ready'|'unavailable'>('loading')
  const [name,setName]=useState('')
  const [code,setCode]=useState(invited()??'')
  const [unit,setUnit]=useState<Unit>('both')
@@ -119,7 +125,17 @@ export default function Party({exit}:{exit:()=>void}){
  useEffect(()=>{
   if(session)return
   let active=true
-  const refresh=()=>request({action:'list'}).then(data=>{if(active)setPublicRooms(data.rooms??[])}).catch(()=>{})
+  let pending=false
+  const refresh=async()=>{
+   if(pending)return
+   pending=true
+   try{
+    const data=await request({action:'list'})
+    if(active){setPublicRooms(data.rooms??[]);setRoomListStatus('ready')}
+   }catch{
+    if(active){setPublicRooms([]);setRoomListStatus('unavailable')}
+   }finally{pending=false}
+  }
   void refresh()
   const timer=window.setInterval(refresh,5500)
   return()=>{active=false;clearInterval(timer)}
@@ -233,7 +249,7 @@ export default function Party({exit}:{exit:()=>void}){
      <label className="puffer-field">Nickname<input value={name} maxLength={18} onChange={e=>setName(e.target.value)} placeholder="Your nickname" autoComplete="off"/></label>
      <form className="puffer-field" onSubmit={e=>{e.preventDefault();void send({action:'join',code,name})}}><label htmlFor="puffer-code">Room code</label><div className="puffer-row"><input id="puffer-code" maxLength={8} value={code} placeholder="8-character code" onChange={e=>setCode(e.target.value.toUpperCase())}/><button disabled={working}>Join</button></div></form>
      <h3>Public rooms</h3>
-     <div className="puffer-room-list">{publicRooms.length?publicRooms.map(r=><button key={r.code} disabled={working} onClick={()=>void send({action:'join',code:r.code,name})}><span>{r.host} · {unitLabels[r.unit]}</span><strong>{r.count}/6</strong></button>):<p className="puffer-muted">No open public rooms.</p>}</div>
+     <div className="puffer-room-list">{publicRooms.length?publicRooms.map(r=><button key={r.code} disabled={working} onClick={()=>void send({action:'join',code:r.code,name})}><span>{r.host} · {unitLabels[r.unit]}</span><strong>{r.count}/6</strong></button>):<p className="puffer-muted" role="status">{roomListStatus==='loading'?'Checking for public rooms…':roomListStatus==='unavailable'?'Public rooms are unavailable. Retrying…':'No open public rooms.'}</p>}</div>
      <h3>Host a room</h3>
      <div className="puffer-row">
       <label className="puffer-field">Visibility<select value={visibility} onChange={e=>setVisibility(e.target.value as typeof visibility)}><option value="private">Private</option><option value="public">Public</option></select></label>
