@@ -80,7 +80,7 @@ export function missingTopic(game:Career,unit=game.run?.unit??'1'){
  return topicOrder.find(t=>t[0]===unit&&(!had(game,`case:${t}`)||requiredFor(t).some(e=>!had(game,e.id))))
 }
 export function topicQueue(game:Career,topic:Topic,sceneId:string):Question[]{
- const own=requiredFor(topic).filter(e=>!had(game,e.id)).map(e=>question(e.id,false,game.week)!)
+ const own=requiredFor(topic).filter(e=>!had(game,e.id)).map(e=>question(e.id,Boolean(game.expansion?.priorStudy?.[e.id]),game.week)!)
  const currentCase=checkpoint(topic,sceneId)
  if(!had(game,currentCase.id))own.push(currentCase)
  const future=[...wordItems,...formulaItems].filter(e=>e.topic[0]===topic[0]&&e.topic!==topic)
@@ -111,5 +111,5 @@ export function questionKeywords(q:Question){
  const formula=formulasById.get(q.id)
  if(formula)return calculationKeywords(formula.name,formula.question[5])
  const word=wordsById.get(q.id)
- return word?[explainKeyword(word.term,recallApplication(word.term)??`The review asks you to distinguish this definition from the other concepts in Topic ${word.topic}.`)]:[]
+ return word?[explainKeyword(word.term,recallApplication(word.term))]:[]
 }

@@ -1,0 +1,16 @@
+.city-map { display:grid; gap:.65rem; }
+.city-heading { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:.7rem .8rem; background:#30293c; border:1px solid #65516e; color:#ffdbaf; }
+.city-heading h3 { margin:.14rem 0 0; }
+.city-heading small,.city-guide { color:#d4bdc9; }
+.city-transit,.city-destinations { display:flex; flex-wrap:wrap; align-items:stretch; gap:.4rem; }
+.city-transit button { flex:1 1 22%; display:grid; place-content:center; min-height:36px; }
+.city-transit small { color:inherit; font-size:.7em; display:block; }
+.city-map button[aria-pressed=true] { border-color:#ecc396; background:#553c50; color:#fff0d4; }
+.city-walk { overflow:hidden; border:2px solid #80637c; background:#282136; }
+.city-street { width:100%; display:block; aspect-ratio:448/184; image-rendering:pixelated; }
+.city-service { background:#30263b; border:1px solid #68546f; padding:.7rem .85rem; }
+.city-service h4 { margin:0; color:#ffdbaf; }
+.city-service p { margin:.48rem 0; }
+.city-service input[type=number] { max-width:9rem; }
+.city-notice { color:#f9d8a1; }
+@media(max-width:650px){.city-transit button{flex-basis:45%}}

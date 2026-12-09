@@ -1,0 +1,22 @@
+.concert{display:grid;gap:.8rem;color:#f8e6ef}
+.concert-heading,.concert-actions{display:flex;align-items:center;justify-content:space-between;gap:.65rem;flex-wrap:wrap}
+.concert-heading{border-block:1px solid #674561;padding:.57rem .7rem;background:#2a1d32}
+.concert-heading h3{margin:.13rem 0 0;color:#ffd6e9;font-size:1.35rem}
+.concert-heading small,.concert-heading>span{color:#dc99bb;font-family:monospace;letter-spacing:.05em}
+.concert-art{display:block;width:100%;aspect-ratio:480/244;image-rendering:pixelated;border:2px solid #805674;background:#171123}
+.concert-plan{display:grid;grid-template-columns:1.3fr 1fr;gap:1rem;padding:1rem;background:#2c2035;border:1px solid #694a68}
+.concert-plan h4{margin:0;color:#ffcee4}
+.concert-plan ol{padding-left:1.7rem;margin:.5rem 0}
+.concert-plan li{padding:.21rem 0}
+.concert-plan li button{margin-left:.4rem}
+.concert-plan small{display:block;margin-top:.5rem}
+.concert-plan>.gold{grid-column:1/-1}
+.concert-actions{justify-content:flex-start}
+.concert-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(108px,1fr));gap:.55rem}
+.concert-stats>span{background:#302334;padding:.55rem;border:1px solid #6a4862;display:grid;gap:.3rem;color:#eeb8cf}
+.concert-stats strong{color:#fff3dc}
+.concert-history{display:grid;gap:.65rem;list-style:none;padding:0}
+.concert-history li{padding:.65rem;border:1px solid #78556d;display:grid;gap:.25rem}
+.concert-receipt h4{color:#edd19c;font-size:1.2rem;margin:.2rem 0}
+.concert-pulse{width:1rem;height:1rem;border-radius:50%;background:#eaa6ce}
+@media(max-width:600px){.concert-plan{grid-template-columns:1fr}}

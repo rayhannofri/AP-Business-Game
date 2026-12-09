@@ -36,30 +36,30 @@ function section(topic:Topic,source:Source,rows:string):Entry[]{
 }
 export const entries = [
  ...section('1.1','slides',`
-5|Business|An organization or entity that makes and distributes goods or services.
-5|Brick-and-mortar|Delivering products or serving customers in a physical location face-to-face.
-5|E-commerce|Delivering or selling products through virtual channels.
+5|Business|An organization that makes and delivers goods or services.
+5|Brick-and-mortar|Selling goods or serving customers in a physical location.
+5|E-commerce|Selling or delivering products through online channels.
 6|Customer|The person or business that purchases a good or service.
-6|Consumer|The individual who uses a good or service, whether or not that person bought it.
+6|Consumer|The person who uses a good or service, whether or not they bought it.
 9|Customer problem|An obstacle a customer faces that a product or service could solve.
 9|Need|A basic requirement for survival or functioning.
 9|Want|A desire for something that improves comfort, enjoyment, or status.
-13|Problem-solution fit|A business’s product directly addresses an identified customer problem, need, or want.
-14|Value|The benefit or worth a product has to a customer. It can be tangible or intangible.
-14|Tangible value|Product value that comes from physical qualities or functionality.
-14|Intangible value|Product value tied to factors such as brand prestige or the service experience.
+13|Problem-solution fit|A product solves a specific customer problem or meets an identified need or want.
+14|Value|The benefit a customer gets from a product, whether physical or intangible.
+14|Tangible value|Value from a product’s physical features or how it works.
+14|Intangible value|Value from nonphysical benefits such as brand prestige or service experience.
 15|Value creation|Providing goods or services that address customer problems, needs, or wants.
-16|Value capture|A business’s ability to retain part of the value it creates as revenue and profit.
+16|Value capture|Keeping some of the value a business creates as revenue or profit.
 16|Revenue|Money a business brings in from selling its product, before deducting costs.
-16|Profit|What remains after costs are deducted from revenue. The slides illustrate the per-unit version using selling price and production cost.
+16|Profit|The money left after subtracting costs from revenue.
 `),
  ...section('1.2','slides',`
 23|Market|A physical or virtual setting where buyers and sellers exchange goods and services.
 24|Prevailing market price|The general price level at which most transactions in a market take place.
 25|Demand|Buyers’ willingness and ability to purchase.
 25|Supply|Sellers’ willingness and ability to produce or provide.
-25–27|Competition|Rivalry among sellers, shaped by the number and strength of rivals and their capacity to match prices or differentiate products.
-26|Competitive advantage|The ability to outperform rivals in the same market and thereby improve market share or profitability.
+25–27|Competition|Rivalry among sellers as they compete on price or offer different benefits.
+26|Competitive advantage|An ability or strength that helps a business outperform its rivals and improve market share or profit.
 29|Barriers to entry|Obstacles that make it hard for new firms to enter or compete in a market.
 29, 112|Economies of scale|A cost advantage that can arise when operating at a larger scale reduces the average cost per unit.
 30|Monopoly|A market in which one firm controls the product or service and has no close competition.
@@ -74,7 +74,7 @@ export const entries = [
 1|Porter’s Five Forces|?Appears as a business canvas field without identifying or explaining the forces.
 `),
  ...section('1.3','pestel',`
-8|Business environment|The changing external conditions that influence a business and its decisions.
+8|Business environment|External conditions that affect a business and its decisions.
 9|PESTEL|A framework for examining political, economic, social, technological, environmental, and legal influences on a business.
 10|Political factors|Government actions and political decisions that can affect businesses.
 11|Economic factors|Conditions in the wider economy that affect spending, business costs, and opportunities.
@@ -86,12 +86,12 @@ export const entries = [
  ...section('1.4','ideas',`
 5–7|Entrepreneur|A person who starts and develops a business and accepts the risk that it could fail.
 10|Ideation|Generating and developing ideas for products, services, or other business solutions.
-11|Entrepreneurial design thinking|A structured approach to business ideas that starts by understanding customers and proceeds through identifying problems, developing solutions, experimenting, and improving.
+11|Entrepreneurial design thinking|A process for understanding customers, defining their problem, testing ideas, and improving the solution.
 12|Pain point|A particular problem, frustration, or unmet need customers want resolved.
 12|Market gap|A customer need or demand that existing products or services fail to serve adequately.
 15|Prototype|An early version used to test an idea, get feedback, and find improvements before developing the final product.
 15|Viability|A product’s potential to solve an actual problem and generate customer value and profit.
-17|Validation|Gathering evidence that a real problem, need, or want is shared by prospective customers. In product development the same process tests a product idea with potential customers.
+17|Validation|Gathering evidence from potential customers to check whether a problem is real or a product idea meets a need.
 17|Minimum viable product (MVP)|The simplest version of an idea with only the core features needed to test it and obtain feedback.
 19|Hypothesis testing|Using evidence to see whether an assumption about a customer, product, or market is supported.
 19|Hypothesis|A specific, testable assumption about a customer, product, or market.
@@ -110,13 +110,13 @@ export const entries = [
 `),
  ...section('1.5','vision',`
 14|Core values|Beliefs and principles that guide how a business acts and makes decisions.
-14|Company culture|The values and behaviors shared by people in a business that shape how they work together.
+14|Company culture|The values and habits people in a business share that shape how they work.
 19|Core competencies|Capabilities, skills, and expertise that help a firm or individual outperform rivals.
 22|Vision statement|A concise statement of a business’s values and aspirations.
 22|Mission statement|A statement of what a business does and how it plans to reach its long-term goals.
 23|For-profit business|An organization that aims to earn profit, achieve its mission, and remain competitive.
 23|Social enterprise|An organization that aims to earn profit while also pursuing social or environmental goals.
-23|Nonprofit organization|An organization that serves the public good and puts surplus funds back into the organization instead of distributing them as owners’ profit.
+23|Nonprofit organization|An organization that serves the public good and reinvests its surplus in its work.
 `),
  ...section('1.6','ethics',`
 5|Business ethics|Moral principles and standards that guide conduct and business decisions.
@@ -128,7 +128,7 @@ export const entries = [
 6|Deceptive marketing and false advertising|Misleading consumers through false claims, hidden fees, or inaccurate product information.
 9|Code of conduct|Written standards used to encourage ethical behavior in a business.
 10|Ethical dilemma|A conflict between a core value and another value, goal, or practice that requires weighing trade-offs.
-11|Stakeholder|A person or group involved in or affected by the business and its decisions.
+11|Stakeholder|A person or group involved in or affected by a business or its decisions.
 11|Internal stakeholder|A person or group within a business directly involved in its operations, decisions, or outcomes.
 11|External stakeholder|A person or group outside a business affected by its actions and decisions.
 `),
@@ -138,7 +138,7 @@ export const entries = [
 6|Liability|Legal responsibility for a business’s debts or losses.
 6–7|Unlimited liability|Personal responsibility for business debts, which may be paid from the owners’ personal assets.
 7|Partnership|A business owned and operated by two or more people who share decisions, profits, losses, and responsibilities according to their agreement.
-8|Limited liability company (LLC)|A business structure combining some features of partnerships and corporations. Its members have limited liability and a flexible management structure.
+8|Limited liability company (LLC)|A business structure with limited liability for its owners and flexible management.
 8–9|Limited liability|Owners generally risk their investment rather than being personally responsible for all the business’s debts.
 8|Member (LLC)|An owner of a limited liability company.
 9|Corporation|A separate legal entity owned by shareholders.
@@ -152,7 +152,7 @@ export const entries = [
 20|Operations|The department managing production or service delivery, including efficiency, quality, and timing.
 20|Accounting|Recording transactions, tracking revenue and expenses, and preparing financial statements.
 21|Finance|Managing funds and planning future needs through decisions about budgets, investment, and borrowing.
-21|Human resources (HR)|The department responsible for recruiting, training, evaluating, and supporting employees, including pay, benefits, and workplace policies.
+21|Human resources (HR)|The department that hires, trains, evaluates, and supports employees and manages pay, benefits, and workplace policies.
 `),
  ...section('1.7','slides',`
 96|Board of directors|The group that represents shareholders and guides a corporation’s policies.
@@ -163,8 +163,8 @@ export const entries = [
  ...section('1.8','supply',`
 5|Artisan production|Producing goods using skilled labor with an emphasis on customization, typically at a higher per-unit cost.
 5|Mass production|Using technology and assembly lines to produce large quantities at lower cost per unit.
-6|Supply chain|The businesses, individuals, activities, and resources that produce and deliver a product from its origin to its final buyer.
-6|Service supply chain|The people, resources, and delivery systems that support a service instead of producing a physical good.
+6|Supply chain|The people, businesses, activities, and resources that make a product and deliver it to its final buyer.
+6|Service supply chain|The people, resources, and systems that help deliver a service.
 11|Retailer|The last link in the chain that sells a product to the final customer.
 11|Merchandising|Arranging, displaying, pricing, and promoting goods to attract buyers.
 11|Inventory|Goods a seller keeps available for sale.
@@ -173,9 +173,9 @@ export const entries = [
 12|Logistics|Planning and managing the flow of goods, services, and information from producer to customer.
 12|Supply chain risk|A disruption affecting supplies, suppliers, production, or delivery that can raise costs or cause delays.
 13|Scaling operations|Increasing production or delivery capacity while maintaining or improving efficiency.
-13|Fixed cost|A cost spread across units produced. Producing more units can reduce the fixed cost allocated per unit.
+13|Fixed cost|A cost that stays the same when output changes within a given range.
 19|Globalization|Growing connections among countries through trade, technology, communication, and movement of people, products, or money.
-20|Economic interdependence|Countries relying on one another economically, which can leave cross-border supply chains vulnerable to disruptions.
+20|Economic interdependence|Countries rely on one another economically, so a disruption in one country can affect others.
 `),
  ...section('1.8','slides',`
 104|Production process|The steps through which a business makes a product or delivers a service.
@@ -186,19 +186,19 @@ export const entries = [
 106|Distribution|Moving finished goods to retailers or directly to customers.
 `),
  ...section('2.1','customers',`
-5|Marketing|Activities a business uses to understand customers, develop offerings they want, and persuade them to buy profitably.
-4–5|Advertising|Messages that communicate information about an offering to potential customers. It is one part of marketing.
+5|Marketing|Understanding what customers want and developing and promoting offers they will buy at a profit.
+4–5|Advertising|One part of marketing that uses messages to tell potential customers about an offering.
 6|Customer data|Information firms use to choose customers to serve, products to make, and ways to market effectively.
 6|Demographics|Measurable characteristics used to classify a population, such as age, income, or location.
-6|Psychographics|People’s interests, activities, values, ways of thinking, and lifestyles that help explain what motivates them.
+6|Psychographics|People’s interests, activities, values, attitudes, and lifestyles that help explain what they buy.
 9|Market segment|A group of potential customers with similar characteristics who are likely to respond similarly to marketing.
 9|Market segmentation|Grouping potential buyers by shared characteristics to identify whom the business should serve.
 9|Target customer (target market)|The buyers most likely to purchase a specific offering based on their wants, needs, and preferences.
 9|Targeting|Focusing products and marketing efforts on the buyers most likely to respond.
 9|Customer profile (buyer persona)|A fictional representative customer that combines demographic and psychographic traits with wants, needs, and preferences.
 16|Customer relationships|Connections a business builds and maintains through service, rewards, communication, and opportunities for feedback.
-16|Customer acquisition cost (CAC)|Acquisition-related marketing, advertising, and sales costs divided by the number of customers acquired.
-16|Customer lifetime value (CLV or LTV)|Expected total customer spending over the relationship in the slides. The FRQ packet also allows a measure based on projected gross profit.
+16|Customer acquisition cost (CAC)|The sales, marketing, and advertising costs of gaining new customers divided by the number gained.
+16|Customer lifetime value (CLV or LTV)|The total revenue or gross profit a business expects from one customer over their relationship.
 18|Data privacy|Protecting customer information and being mindful of what is collected and how it is used.
 18|Data breach|?The slides identify it as a risk when customer information is unsecured and give no standalone definition.
 `),
@@ -214,7 +214,7 @@ export const entries = [
  ...section('2.2','behavior',`
 6|Consumer behavior|How and why consumers make buying decisions.
 6|Rational decision-making|Careful, deliberate evaluation when choosing what to buy.
-6|Habitual or routine decision-making|A purchase made regularly with little comparison or deliberation.
+6|Habitual or routine decision-making|Buying something regularly with little thought or comparison.
 7|Personal factors|Individual characteristics and circumstances that shape wants and affordability.
 7|Psychological factors|Beliefs, perceptions, learning, and motivations that shape what consumers value or choose.
 8|Social and cultural factors|Influences from family, peers, status, norms, or media that shape what consumers find desirable or appropriate.
@@ -233,7 +233,7 @@ export const entries = [
 36|Nudge theory|?Named as an engagement topic without a readable definition in the PDF.
 `),
  ...section('2.2','frq',`
-4|Consequential purchasing decision|A decision involving meaningful financial risk, deliberate comparison, and evaluation of alternatives.
+4|Consequential purchasing decision|A purchase with enough financial risk to make the buyer carefully compare options.
 `),
  ...section('2.2','independent',`
 1|Social proof|Using evidence of other buyers’ behavior to influence a potential customer’s trust or choices.
@@ -267,8 +267,8 @@ export const entries = [
  ...section('2.4','product',`
 5|4 Ps of marketing|Product, price, place, and promotion, the four decisions about what to offer, how much it costs, where to sell it, and how to communicate it.
 5|Product|The good or service offered, including its qualities, features, and the problems it solves.
-6|Product-market fit|A product has sufficient customer demand to make the business viable.
-8–11|Product development|Creating or improving an offering through research and iteration. The stages are ideation, validation, design, messaging, production, and launch.
+6|Product-market fit|A product has enough customer demand to support a viable business.
+8–11|Product development|Creating or improving an offering through ideation, validation, design, messaging, production, and launch.
 10|Design (product development)|Determining features, sourcing materials, creating prototypes, and estimating production and delivery costs.
 11|Messaging (product development)|Developing the overall marketing strategy, value proposition, and product positioning.
 11|Value proposition|A statement of whom a product serves, what need it meets, and why it is preferable to alternatives.
@@ -289,7 +289,7 @@ export const entries = [
 `),
  ...section('2.4','cp4',`
 2|Brand|The overall impression customers form of a business through expectations, experiences, and relationships.
-3–5|Brand identity|The consistent visual and verbal elements a business uses to express its brand to customers.
+3–5|Brand identity|The consistent look and language a business uses to express its brand.
 3|Logo|A recognizable visual mark that communicates a brand’s identity.
 5|Brand personality|The traits or overall character the brand aims to convey.
 5|Mood board|A collection of visual references, such as images, colors, and textures, representing a brand’s style and personality.
@@ -301,8 +301,8 @@ export const entries = [
 6|Pricing strategy|A plan for how much to charge customers.
 7|Value-based pricing (value pricing)|Setting a price based on what customers believe an offering is worth.
 8|Cost-based pricing (cost-plus pricing)|Setting a selling price by adding a desired markup to the unit cost.
-9|Markup|The amount added to cost. Percentage markup expresses that amount relative to cost.
-9|Gross profit margin (profit margin in Topic 2.5)|The share of the selling price remaining after subtracting the unit cost.
+9|Markup|The amount added to unit cost, expressed as a share of unit cost when given as a percentage.
+9|Gross profit margin (profit margin in Topic 2.5)|The share of the selling price left after subtracting unit cost.
 12|Competitive pricing (price matching)|Setting prices with competitors’ prices as the benchmark.
 13|Penetration pricing|Setting a low initial price to attract buyers and gain market share quickly.
 16|Subscription pricing|Charging a recurring fee for continuing access to a good or service.
@@ -315,13 +315,13 @@ export const entries = [
 16|Pay-what-you-want pricing|Letting buyers choose how much to pay, sometimes subject to a minimum.
 20|Pricing power|A firm’s ability to raise prices without losing customers.
 21|Customer responsiveness|The extent to which customers change what or how much they buy when prices change.
-21|Price elasticity of demand|A measure of how responsive demand is to a change in price.
-21|Elastic demand|Demand that is relatively responsive to a price change.
-21|Inelastic demand|Demand that is relatively unresponsive to a price change.
+21|Price elasticity of demand|How much quantity demanded changes in response to a price change.
+21|Elastic demand|Quantity demanded responds strongly to a change in price.
+21|Inelastic demand|Quantity demanded responds only slightly to a change in price.
 21|Substitute product|An alternative that a customer can buy instead, affecting how sensitive demand is to price.
 23|Price collusion|Competitors agreeing to set prices instead of competing independently.
 23|Price gouging|Sharply raising prices during a crisis or emergency when demand surges.
-23|Price discrimination|Charging different customer groups different prices for the same offering. The slides distinguish this from unlawful discrimination based on protected characteristics.
+23|Price discrimination|Charging different groups different prices for the same offering, distinct from unlawful discrimination based on protected characteristics.
 `),
  ...section('2.5','cp6',`
 4|Pricing strategy hypothesis|A testable prediction about what the target customer will pay and why that price reflects value or available alternatives.
@@ -346,7 +346,7 @@ export const entries = [
 5|Promotion|Advertising and other communication used to inform and persuade customers.
 `),
  ...section('2.7','cp8',`
-4–5|Marketing funnel|Stages a customer moves through from discovery to evaluation, purchasing, and continued engagement.
+4–5|Marketing funnel|The stages customers move through as they discover, consider, buy from, and return to a business.
 4–5|Promotional mix|The combination of promotional methods a business uses to move customers through the funnel.
 5|Awareness|The stage when potential customers become familiar with the brand or offering.
 5|Consideration|The stage when potential buyers evaluate the offering, learn its benefits, and decide whether to trust it.

@@ -1,0 +1,7 @@
+.expansion-view { display:grid; gap:.65rem; }
+.trophy-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(135px,1fr)); gap:.55rem; }
+.trophy { border:1px solid #776d61; padding:.6rem; background:#28302c; min-width:0; }
+.trophy>span { display:block; font:700 1.65rem monospace; color:#bbb0a0; }
+.trophy>p { margin:.3rem 0; font-size:.83rem; }
+.trophy-earned { border-color:#d4ad6c; }
+.trophy-earned>span { color:#edca87; }

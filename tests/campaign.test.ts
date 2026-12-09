@@ -135,6 +135,7 @@ test('campaign feedback links every question to documented glossary entries',asy
  const {unitScenes}=await import('../src/campaign.ts')
  const {question,checkpoint,questionKeywords}=await import('../src/study.ts')
  const {scenarioKeywords}=await import('../src/question-keywords.ts')
+ const {keywordGuidance}=await import('../src/glossary/guidance.ts')
  for(const scene of [...unitScenes('1'),...unitScenes('2')]){
   assert.ok(scenarioKeywords(scene.id).length>0)
   const review=checkpoint(scene.topic,scene.id)
@@ -144,7 +145,34 @@ test('campaign feedback links every question to documented glossary entries',asy
  for(const item of [...wordItems,...formulaItems]){
   const q=question(item.id,false,1)!
   assert.equal(q.choices.filter(choice=>choice.correct).length,1)
-  assert.ok(questionKeywords(q).every(({entry,application})=>entry.page&&application))
+  assert.ok(questionKeywords(q).every(({entry,application})=>entry.page&&keywordGuidance(entry,application)?.application))
   assert.ok(questionKeywords(q).length>0)
+ }
+})
+
+test('written assessment scores and marked criteria survive a save round trip',()=>{
+ for(const [unit,total] of [['1',10],['2',13]] as const){
+  const game=prepare(newCareer(unit==='1'?'unit1':'unit2','Learning','Yeezy'))
+  const marked=Array.from({length:total},(_,i)=>i)
+  const saved=leaveCase(submitCase(game,'A written response'),total,marked)
+  assert.ok(validCareer(JSON.parse(JSON.stringify(saved))))
+  assert.deepEqual(saved.run?.cases[unit]?.marked,marked)
+  assert.equal(saved.run?.phase,'weekly')
+  assert.equal(validCareer(leaveCase(submitCase(game,'A written response'),total+1)),false)
+ }
+})
+
+test('each sourced keyword has distinct plain-language guidance and an exam tip',async()=>{
+ const {entries}=await import('../src/glossary/data.ts')
+ const {keywordGuidance}=await import('../src/glossary/guidance.ts')
+ for (const entry of entries){
+  if(entry.review){
+   assert.equal(keywordGuidance(entry),undefined)
+   continue
+  }
+  const guidance=keywordGuidance(entry,undefined,'Example Shop')
+  assert.ok(guidance?.simple&&guidance.simple!==entry.definition,entry.term)
+  assert.ok(guidance?.application.includes('Example Shop'),entry.term)
+  assert.ok(guidance?.tip,entry.term)
  }
 })

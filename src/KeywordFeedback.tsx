@@ -1,9 +1,10 @@
 import { useId, useState } from 'react'
+import { KeywordDetails } from './glossary/KeywordDetails'
 import { topics } from './curriculum'
 import { GlossaryReference } from './glossary/Glossary'
 import type { KeywordExplanation } from './question-keywords'
 
-export function KeywordFeedback({keywords}:{keywords:KeywordExplanation[]}){
+export function KeywordFeedback({keywords,business}:{keywords:KeywordExplanation[];business?:string}){
  const id=useId()
  const [open,setOpen]=useState<number|null>(null)
  return <section className="keyword-feedback" aria-label="Curriculum keywords">
@@ -14,13 +15,12 @@ export function KeywordFeedback({keywords}:{keywords:KeywordExplanation[]}){
     <small>KEYWORD TO REMEMBER</small>
     <h3>{term}</h3>
     <p className="muted">Unit {entry.topic[0]} · Topic {entry.topic} · {topics[entry.topic][0]}</p>
-    <p><strong>Definition</strong><br/>{'definition' in entry?entry.definition:entry.variables}</p>
-    <p><strong>Application</strong><br/>{application}</p>
+    <KeywordDetails entry={entry} application={application} business={business}/>
     <a href={`#${target}`} aria-controls={open===index?target:undefined} aria-expanded={open===index}
      onClick={event=>{event.preventDefault();setOpen(open===index?null:index)}}>View {term} in Keywords &amp; Definitions</a>
     {open===index&&<section id={target} className="revision-topic keyword-lookup" aria-label="Keywords & Definitions">
      <h4>Keywords &amp; Definitions</h4>
-     <GlossaryReference entry={entry}/>
+     <GlossaryReference entry={entry} business={business}/>
     </section>}
    </article>
   })}

@@ -76,3 +76,10 @@ Text was extracted page by page from all 30 classroom PDFs (551 PDF pages, inclu
 | student version Topic 2.4- Product.pdf | 42 | Classroom slides or checkpoint reviewed for vocabulary and formulas. |
 | student version Unit 2 Marketing Your Business- Checkpoint 6 (1).pdf | 9 | Byte-identical duplicate of Checkpoint 6. Counted once in the glossary. |
 | student version Unit 2 Marketing Your Business- Checkpoint 6.pdf | 9 | Classroom slides or checkpoint reviewed for vocabulary and formulas. |
+
+## Campaign assessment update
+
+- Written Unit 1 practice follows the two five-point sections in Independent Case Study and Project Validation Practice, p. 1. The criteria apply hypothesis testing and viability to an original stock-order case. The supplied packet does not include a teacher point-by-point rubric for those sections. The individual criteria are game-authored self-checks.
+- Written Unit 2 practice follows Practice Set 3 of Unit 2 FRQ Formative, pp. 3–4. The original retail case uses the same 3/3/4/2/1 allocation for distribution, pricing power, markup and margin, elasticity, and promotional mix. The point checks and model answers use the game case's numbers and evidence.
+- Existing scenarios cover every numbered topic in the game's glossary. The earlier scenario table describes the first group of decisions. Weekly keyword and calculation checks use the glossary; source and PDF page now appear directly in feedback. Completion measures encounter and practice across the supported glossary, while mastery measures correctness.
+- Gaps remain for the absent full later-topic decks and Checkpoints 5 and 7. The dedicated FRQ practice currently adapts Set 3. Sets 1 and 2 are vocabulary sources but have no matching full-length assessments in the campaign. Written reasoning uses self-marking with model responses.

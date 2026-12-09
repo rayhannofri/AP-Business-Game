@@ -1,3 +1,5 @@
+import { inventoryCosts } from './office.ts'
+import { assessmentTotal } from './assessments.ts'
 import { finalRetries, missingTopic, recordStudy, topicQueue, type Question } from './study.ts'
 import { scenarios, type Scenario } from './curriculum.ts'
 import { additionalScenarios } from './campaign-content.ts'
@@ -7,7 +9,7 @@ import { afterDecision, continueDecision, hasLesson, lessons } from './lessons.t
 export type Unit='1'|'2'
 export type Ending='successful'|'average'|'failed'
 type Result={id:string;choice:number;ledger:number;satisfaction:number;trust:number;quality:number;morale:number;unfilled:number}
-type Case={response:string;score?:number;legacy?:true}
+type Case={response:string;score?:number;marked?:number[];format?:2;legacy?:true}
 export type Run={
  unit:Unit;phase:'decision'|'case'|'weekly'|'ending';covered:string[];results:Result[];
  studyOnly?:true;cases:Partial<Record<Unit,Case>>;satisfaction:number;demand:number;
@@ -54,13 +56,13 @@ export function submitCase(raw:Career,response:string):Career{
  const game=prepare(raw)
  if(!game.run||!response.trim()||response.length>6000)return raw
  const run=game.run
- return {...game,run:{...run,cases:{...run.cases,[run.unit]:{response:response.trim()}}}}
+ return {...game,run:{...run,cases:{...run.cases,[run.unit]:{response:response.trim(),format:2}}}}
 }
-export function leaveCase(raw:Career,score?:number):Career{
+export function leaveCase(raw:Career,score?:number,marked?:number[]):Career{
  const game=prepare(raw)
  const run=game.run
  if(!run||!run.cases[run.unit])return raw
- return {...game,run:{...run,phase:'weekly',cases:{...run.cases,[run.unit]:{...run.cases[run.unit],score}}}}
+ return {...game,run:{...run,phase:'weekly',cases:{...run.cases,[run.unit]:{...run.cases[run.unit],score,marked}}}}
 }
 export function nextWeek(raw:Career):Career{
  const game=prepare(raw)
@@ -86,7 +88,7 @@ export function outcome(game:Career):Ending{
 export function valuation(game:Career){
  const recent=game.history.slice(-3)
  const average=recent.reduce((sum,row)=>sum+row.profit,0)/Math.max(1,recent.length)
- return Math.max(0,game.cash+game.stock*(outcome(game)==='failed'?40:unitCost)+(outcome(game)==='failed'?0:Math.max(0,Math.round(average*8))))
+ return Math.max(0,game.cash-(game.city?.debt??0)+(outcome(game)==='failed'?game.stock*40:Object.values(inventoryCosts(game,unitCost)).reduce((sum,cost)=>sum+cost,0))+(outcome(game)==='failed'?0:Math.max(0,Math.round(average*8))))
 }
 export function assessment(game:Career){
  const run=game.run!
@@ -113,7 +115,9 @@ export function validRun(value:unknown,game:Career){
   && Array.isArray(run.results)&&run.results.every(r=>r&&hasLesson(r.id)&&run.covered.includes(r.id)&&!!lessons[r.id].answers[r.choice]
    && Number.isInteger(r.ledger)&&r.ledger>=0&&r.ledger<game.history.length&&[r.satisfaction,r.trust,r.quality,r.morale,r.unfilled].every(Number.isFinite))
   && !!run.cases&&typeof run.cases==='object'&&!Array.isArray(run.cases)&&Object.entries(run.cases).every(([unit,c])=>
-   (unit==='1'||unit==='2')&&c&&typeof c.response==='string'&&c.response.length<=6000&&(c.score===undefined||Number.isInteger(c.score)&&c.score>=0&&c.score<=4))
+   (unit==='1'||unit==='2')&&c&&typeof c.response==='string'&&c.response.length<=6000&&(c.score===undefined||Number.isInteger(c.score)&&c.score>=0&&c.score<=(c.format===2?assessmentTotal(unit as Unit):4))&&(c.format===undefined||c.format===2)
+   &&(c.marked===undefined||c.format===2&&Array.isArray(c.marked)&&c.marked.length===c.score
+    &&new Set(c.marked).size===c.marked.length&&c.marked.every(i=>Number.isInteger(i)&&i>=0&&i<assessmentTotal(unit as Unit))))
 }
 
 export function beginStudyOnly(raw:Career):Career{

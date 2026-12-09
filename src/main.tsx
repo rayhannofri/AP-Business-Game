@@ -1,3 +1,12 @@
+import { marketWeek } from './market'
+import { SocialFeed, StoryArchive, StudyRoom, TeamOffice, TrophyCabinet } from './ExpansionViews'
+import { buyBranch, hasGraduated, newGamePlus, pathNames, startEndless, startPath, type Path } from './expansion'
+import { CityMap } from './CityMap'
+import { inventoryCosts } from './office'
+import { cityAction, cityOf } from './city'
+import { ConcertVenue } from './ConcertVenue'
+import { finishConcert, type ConcertPlan } from './concert'
+import { businessStage, recovered, stageNames } from './business-story'
 import { MusicDock, MusicPlayer } from './MusicPlayer'
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -26,7 +35,7 @@ function Icon({name,size=19}:{name:string;size?:number}){return <svg aria-hidden
 const money=(n:number)=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(n)
 const percent=(n:number)=>`${n.toFixed(1)}%`
 const modeNames={career:'Full Career',unit1:'Unit 1 · Build a business',unit2:'Unit 2 · Grow a business',sandbox:'Custom Business'}
-type Panel='objective'|'shop'|'inventory'|'finance'|'marketing'|'team'|'library'|'stats'|'settings'|'credits'|'saves'|'new'|'feedback'|'frq'|'wardrobe'|'practice'|'glossary'|'weekly'|'ending'|'study'|'computer'
+type Panel='objective'|'shop'|'inventory'|'finance'|'marketing'|'team'|'library'|'stats'|'settings'|'credits'|'saves'|'new'|'feedback'|'frq'|'wardrobe'|'practice'|'glossary'|'weekly'|'ending'|'study'|'computer'|'opening'|'concert'|'city'|'exam'|'revision'|'trophies'|'phone'|'archive'
 type Placement={kind:ItemKind;turn:number;id?:number}
 const defaults={quality:true,night:false,music:.33,effects:.55,ambience:.22}
 function settings(){
@@ -53,13 +62,15 @@ function Library(){
  const [unit,setUnit]=useState('all')
  const entries=Object.entries(topics).filter(([n,t])=>(unit==='all'||n.startsWith(unit))&&[n,...t].join(' ').toLowerCase().includes(search.trim().toLowerCase()))
  return <><div className="inline"><input aria-label="Search encyclopedia" placeholder="Search concepts" value={search} onChange={e=>setSearch(e.target.value)}/><select aria-label="Filter by unit" value={unit} onChange={e=>setUnit(e.target.value)}><option value="all">All units</option><option value="1">Unit 1</option><option value="2">Unit 2</option></select></div>
- <div className="cards">{entries.map(([id,[name,source,definition,example]])=><article className="card" key={id}><small>TOPIC {id}</small><h3>{name}</h3><p>{definition}</p><p>{example}</p><small>Source · {source}</small></article>)}{entries.length===0&&<p>No matching concepts.</p>}</div></>
+ <div className="cards">{entries.map(([id,[name,source,definition,example]])=><article className="card" key={id}><small>TOPIC {id}</small><h3>{name}</h3><p>{definition}</p><p><strong>Business application</strong><br/>{example}</p><small>Source · {source}</small></article>)}{entries.length===0&&<p>No matching concepts.</p>}</div></>
 }
 function Reports({game}:{game:Career}){
  const last=game.history.at(-1)
- return <><div className="metrics"><Metric label="Cash on hand" value={money(game.cash)}/><Metric label="Inventory at cost" value={money(game.stock*unitCost)}/><Metric label="Weekly overhead" value={money(overhead(game))}/></div>
+ const city=cityOf(game)
+ return <><div className="metrics"><Metric label="Cash on hand" value={money(game.cash)}/><Metric label="Inventory at cost" value={money(Object.values(inventoryCosts(game,unitCost)).reduce((sum,cost)=>sum+cost,0))}/><Metric label="Weekly overhead" value={money(overhead(game))}/>{city.debt>0&&<Metric label="Outstanding credit" value={money(city.debt)}/>}</div>
+ {city.transactions.some(tx=>tx.cash!==0)&&<details><summary>City cash movements</summary><ul>{city.transactions.filter(tx=>tx.cash!==0).slice(-8).reverse().map((tx,i)=><li key={i}>Week {tx.week} · {tx.kind} · {money(tx.cash)}</li>)}</ul></details>}
  {last?<><div className="statement">{Object.entries({'Sales revenue':last.revenue,'Cost of goods sold':-last.cogs,'Gross profit':last.revenue-last.cogs,'Operating overhead':-last.overhead,'Decision expenses':-last.marketing,'Net profit':last.profit,'Cash spent producing stock':-last.production,'Cash movement':last.endCash-last.startCash}).map(([k,v])=><div key={k}><span>{k}</span><strong>{money(v)}</strong></div>)}</div>
- <div className="metrics"><Metric label="Gross margin" value={last.revenue?percent((last.revenue-last.cogs)/last.revenue*100):'—'}/><Metric label="Markup on cost" value={percent((last.price-unitCost)/unitCost*100)}/></div>
+ <div className="metrics"><Metric label="Gross margin" value={last.revenue?percent((last.revenue-last.cogs)/last.revenue*100):'—'}/><Metric label="Markup on cost" value={percent((last.price-(last.unitProductionCost??unitCost))/(last.unitProductionCost??unitCost)*100)}/></div>
  <h3>Revenue by week</h3><div className="sales-chart" aria-label="Recent weekly revenue">{game.history.slice(-9).map((l,i,a)=><div key={i} title={money(l.revenue)}><span style={{height:`${Math.max(2,l.revenue/Math.max(1,...a.map(x=>x.revenue))*100)}%`}}/><small>W{game.history.length-a.length+i+1}</small></div>)}</div></>:<p>The first statement will appear after you make a decision and trade for a week.</p>}</>
 }
 function Marketing({game}:{game:Career}){
@@ -72,14 +83,16 @@ function App({openParty}:{openParty:()=>void}){
  const slot=store.active===null?null:store.slots[store.active]
  const game=slot&&prepare(slot.game)
  const run=game?.run
- const scene=game&&(run?nextSituation(game):current(game))
+ const endless=Boolean(game?.expansion?.endless)
+ const scene=game&&(endless?current(game):run?nextSituation(game):current(game))
  const last=game?.history.at(-1)
+ const market=game&&marketWeek(game)
  const [menuPanel,setPanel]=useState<Panel|null>(null)
- const questions=game?currentStudy(game):[]
+ const questions=game&&!endless?currentStudy(game):[]
  const decisionReview=game?.mode!=='sandbox'?game?.learning?.pending:undefined
  const practice=game&&duePractice(game,run&&unitCovered(run)?game.index:Infinity)
- const required:Panel|null=decisionReview?'feedback':practice?'practice':questions.length?'study':run?.phase==='case'?'frq':run?.phase==='weekly'?'weekly':run?.phase==='ending'?'ending':null
- const panel=menuPanel==='new'&&required==='ending'?'new':required??menuPanel
+ const required:Panel|null=endless?null:decisionReview?'feedback':practice?'practice':questions.length?'study':run?.phase==='case'?'frq':run?.phase==='weekly'?'weekly':run?.phase==='ending'?'ending':null
+ const panel=menuPanel==='new'&&required==='ending'?'new':menuPanel==='concert'&&(required===null||required==='ending')?'concert':required??menuPanel
  const [finalTab,setFinalTab]=useState<'summary'|'decisions'|'weak'>('summary')
  const [computerFocus,setComputerFocus]=useState(false)
  const [rackHover,setRackHover]=useState(false)
@@ -89,10 +102,12 @@ function App({openParty}:{openParty:()=>void}){
  const [angle,setAngle]=useState(0)
  const [pan,setPan]=useState(0)
  const [config,setConfig]=useState(settings)
+ const [path,setPath]=useState<Path>()
  const [mode,setMode]=useState<Mode>('career')
  const [difficulty,setDifficulty]=useState<Difficulty>('Learning')
  const [slotIndex,setSlotIndex]=useState(0)
  const [name,setName]=useState('')
+ const [brand,setBrand]=useState('Yeezy')
  const [message,setMessage]=useState('')
  const [previous,setPrevious]=useState<Scenario|null>(null)
  const [hint,setHint]=useState(false)
@@ -102,7 +117,7 @@ function App({openParty}:{openParty:()=>void}){
  const close=()=>{setComputerFocus(false);setPanel(null);setPicked(null);setRackHover(false)}
  const goHome=()=>{close();setPlacement(null);store.close();resetView()}
  const resetView=()=>{setAngle(0);setZoom(1);setPan(0)}
- const start=(next:Mode)=>{setMode(next);setSlotIndex(Math.max(0,store.slots.findIndex(s=>!s)));setConfirm(false);setName('');open('new')}
+ const start=(next:Mode,nextPath?:Path)=>{setMode(next);setPath(nextPath);setSlotIndex(Math.max(0,store.slots.findIndex(s=>!s)));setConfirm(false);setName('');setBrand('Yeezy');open('new')}
  const objective=()=>open(scene?'objective':'finance')
  const computer=()=>{setComputerFocus(true);tone(480,config.effects*.1,.24);open('computer')}
  useEffect(()=>{try{localStorage.setItem('empire-settings',JSON.stringify(config))}catch{/* Settings are still usable for the session. */}return soundtrack(config,Boolean(game))},[config,Boolean(game)])
@@ -115,9 +130,9 @@ function App({openParty}:{openParty:()=>void}){
  },[panel,placement])
  const choose=(i:number)=>{
   if(!game||!scene)return
-  const next=run?decide(game,i):trade(game,i)
+  const next=endless?trade(game,i):run?decide(game,i):trade(game,i)
   if(next===game){setMessage('The studio cannot fund this option right now. Try an option with lower upfront expenses.');return}
-  const assessed=run?next:afterDecision(next,scene,i)
+  const assessed=endless||run?next:afterDecision(next,scene,i)
   store.update(()=>assessed)
   if(assessed.learning?.pending)close()
   else{setPrevious(scene);open('feedback')}
@@ -144,7 +159,7 @@ function App({openParty}:{openParty:()=>void}){
   if(next===game)return
   store.update(()=>next);setPlacement(null);play()
  }
- const titles:Record<Panel,string>={objective:scene?.title??'Studio decisions',feedback:decisionReview?'Decision breakdown':'The weekly report',shop:'Studio supply',inventory:'Inventory & layout',finance:'Financial report',marketing:'Marketing funnel',team:'Studio team',library:'Study Center',glossary:'Keywords & Definitions',stats:'Learning progress',settings:'Settings',credits:'Credits',saves:'Career slots',new:modeNames[mode],frq:run?.unit==='1'?'The first production run':'The retail offer',wardrobe:'Studio wardrobe',practice:'Concept practice',weekly:'Weekly Performance Report',ending:'Business Ending',study:'Curriculum Review',computer:'BusinessOS'}
+ const titles:Record<Panel,string>={objective:scene?.title??'Studio decisions',feedback:decisionReview?'Decision breakdown':'The weekly report',shop:'Studio supply',inventory:'Inventory & layout',finance:'Financial report',marketing:'Marketing funnel',team:'Studio team',library:'Study Center',glossary:'Keywords & Definitions',stats:'Learning progress',settings:'Settings',credits:'Credits',saves:'Career slots',new:path?pathNames[path]:modeNames[mode],frq:run?.unit==='1'?'The first production run':'The retail offer',wardrobe:'Studio wardrobe',practice:'Concept practice',weekly:'Weekly Performance Report',ending:'Business Ending',study:'Curriculum Review',computer:'BusinessOS',opening:'Opening day',concert:'Entertainment district',city:'City streets',exam:'Exam Mode',revision:'Revision Mode',trophies:'Trophy cabinet',phone:'Market Feed',archive:'Cinematic archive'}
  return <main className={game?'game':'game main-menu'}>
   <header className="topbar"><button className="brand" onClick={game?goHome:undefined} aria-label="Business Empire main menu"><span className="brand-icon"><Icon name="logo" size={22}/></span><span>BUSINESS<span className="brand-space"> EMPIRE</span></span></button>
   {game?<><div className="top-metrics"><Metric label="Cash balance" value={money(game.cash)} good={game.cash>=0}/><Metric label="Revenue" value={money(last?.revenue??0)}/><Metric label="Net profit" value={money(last?.profit??0)}/><Metric label="Reputation" value={`${game.trust}/100`}/></div><button className="icon-button top-settings" title="Settings" aria-label="Settings" onClick={()=>open('settings')}><Icon name="settings"/></button></>:<span className="top-edition">AP BUSINESS WITH PERSONAL FINANCE</span>}
@@ -160,6 +175,13 @@ function App({openParty}:{openParty:()=>void}){
     <button onClick={()=>start('career')}><Icon name="brief"/> New Career</button>
     <div className="menu-pair"><button onClick={()=>start('unit1')}>Unit 1</button><button onClick={()=>start('unit2')}>Unit 2</button></div>
     <button onClick={()=>start('career')}>Full Career</button><button onClick={()=>start('sandbox')}>Custom Business</button>
+    <details className="card"><summary>More game modes</summary><div className="menu-pair">
+     <button onClick={()=>start('career','story')}>Story Mode</button>
+     <button onClick={()=>start('career','endless')}>Endless Mode</button>
+     <button onClick={()=>start('career','recovery')}>Recovery Mode</button>
+     <button onClick={()=>open('exam')}>Exam Mode</button>
+     <button onClick={()=>open('revision')}>Revision Mode</button>
+    </div></details>
     <button onClick={openParty}><Icon name="users"/> Business Puffer Party</button>
     <button onClick={()=>open('library')}><Icon name="book"/> Study Center</button>
     <button onClick={()=>open('glossary')}><Icon name="book"/> Keywords &amp; Definitions</button>
@@ -168,7 +190,7 @@ function App({openParty}:{openParty:()=>void}){
    <small className="unofficial">Unofficial educational simulation</small>
   </aside>:null}
   <section className="viewport" aria-label={game?'Interactive studio diorama':'Animated business district'}>
-   <div className="scene"><Studio game={game??undefined} quality={config.quality} night={!game||config.night} zoom={game?zoom:1.18} angle={angle} pan={pan} goal={objective} placing={placement} onPlace={fit} onPick={setPicked} board={Boolean(panel)} outfit={slot?.outfit} rackHover={rackHover} onRackHover={setRackHover} onWardrobe={()=>{setRackHover(false);open('wardrobe')}} onComputer={run?computer:undefined} computerFocus={computerFocus}/></div>
+   <div className="scene"><Studio game={game??undefined} quality={config.quality} night={!game||config.night} zoom={game?zoom:1.18} angle={angle} pan={pan} goal={objective} placing={placement} onPlace={fit} onPick={setPicked} board={Boolean(panel)} outfit={slot?.outfit} rackHover={rackHover} onRackHover={setRackHover} onWardrobe={()=>{setRackHover(false);open('wardrobe')}} onComputer={run?computer:undefined} onManage={area=>{if(area==='music')window.dispatchEvent(new Event('empire-open-music-library'));else open(area)}} computerFocus={computerFocus}/></div>
    {game?<><div className="location"><span className="location-icon"><Icon name="shirt" size={22}/></span><div><small>LEVEL {level(game)} · {game.expanded?'EXPANDED STUDIO':'FOUNDER WORKSPACE'}</small><h1>{game.name} Design Studio</h1></div></div>
    <div className="camera" aria-label="Camera controls">
     <button title="Zoom in" aria-label="Zoom in" onClick={()=>setZoom(z=>Math.min(1.65,z+.16))}><Icon name="plus"/></button><button title="Zoom out" aria-label="Zoom out" onClick={()=>setZoom(z=>Math.max(.65,z-.16))}><Icon name="minus"/></button>
@@ -190,22 +212,53 @@ function App({openParty}:{openParty:()=>void}){
    <button className="gold" onClick={objective} disabled={status(game)==='failed'}>{scene?`Talk to ${scene.speaker}`:game.mode==='sandbox'?'View finances':'Open case study'}</button>
    </div>
    <div className="side-section"><small>CAMPAIGN PROGRESS</small><Milestone game={game}/>{run&&<p className="chapter-count">Topic {scene?.topic??questions[0]?.topic??'—'} · {studyProgress(game).completion}% curriculum complete<br/>{studyProgress(game).covered} keywords covered · {studyProgress(game).words-studyProgress(game).covered} left</p>}</div>
+   {market&&<article className="card"><strong>{market.title}</strong><p>{market.detail}</p></article>}
    <div className="side-section"><small>STUDIO STATUS</small><div className="stat-line"><span>Inventory</span><strong>{game.stock} / {capacity(game)}</strong></div><div className="stat-line"><span>Product quality</span><strong>{game.quality}%</strong></div><div className="stat-line"><span>Team morale</span><strong>{game.morale}%</strong></div></div>
    {status(game)==='at risk'&&<div className="risk"><p>Cash is below next week’s overhead.</p><button disabled={!game.stock} onClick={()=>store.update(s=>({...s,cash:s.cash+s.stock*40,stock:0}))}>Liquidate stock at $40 / pair</button></div>}
    {game.mode==='sandbox'&&<button onClick={()=>store.update(s=>trade(s,0))} disabled={status(game)==='failed'}>Take the default decision</button>}
 
+   <button onClick={()=>open('city')}>Explore the city</button>
+   <button onClick={()=>open('trophies')}>Trophy cabinet</button>
+   <button onClick={()=>open('phone')}>Open phone</button>
+   <button onClick={()=>open('archive')}>Cinematic archive</button>
+   {endless&&game.city?.branch&&(game.expansion?.branches??0)<3&&<button onClick={()=>store.update(buyBranch)} disabled={game.cash<7000+2000*(game.expansion?.branches??0)}>Open another branch · {money(7000+2000*(game.expansion?.branches??0))}</button>}
    <button className="undo" disabled={!slot?.undo.length} onClick={()=>{store.undo();setPlacement(null);setPicked(null);play()}}><Icon name="undo"/> Undo last action</button>
   </aside>}
   </div>
   {game&&<nav className="dock" aria-label="Studio management">{([['shop','cube','Shop'],['inventory','stack','Inventory'],['finance','chart','Finances'],['marketing','target','Marketing'],['team','users','Team'],['library','book','Study Center'],['stats','brief','Progress']] as const).map(([id,icon,label])=><button key={id} onClick={()=>open(id)}><Icon name={icon}/>{label}</button>)}</nav>}
-  {panel&&<Modal key={panel==='practice'?practice:panel} locked={Boolean(required&&panel===required)} wide={panel==='glossary'||panel==='weekly'||panel==='ending'||panel==='computer'||panel==='study'} title={titles[panel]} tag={panel==='objective'&&scene?`TOPIC ${scene.topic} · ${topics[scene.topic][0]}`:undefined} onClose={close}>
+  {panel&&<Modal key={panel==='practice'?practice:panel} locked={Boolean(required&&panel===required)} wide={panel==='glossary'||panel==='weekly'||panel==='ending'||panel==='computer'||panel==='study'||panel==='concert'||panel==='city'||panel==='exam'||panel==='revision'||panel==='trophies'} title={titles[panel]} tag={panel==='objective'&&scene?`TOPIC ${scene.topic} · ${topics[scene.topic][0]}`:undefined} onClose={close}>
+   {(panel==='exam'||panel==='revision')&&<StudyRoom mode={panel} careers={store.slots.flatMap(slot=>slot?[slot.game]:[])}/>}
+   {panel==='archive'&&game&&<StoryArchive game={game}/>}
+   {panel==='trophies'&&game&&<TrophyCabinet game={game}/>}
+   {panel==='city'&&game&&<CityMap game={game} night={config.night} onStudio={close}
+    onConcert={()=>open('concert')} onShop={()=>open('shop')} onAction={action=>{
+     const next=cityAction(game,action)
+     if(next===game)return false
+     store.update(current=>cityAction(prepare(current),action))
+     return true
+    }}/>}
+   {panel==='concert'&&game&&hasWardrobe(game)&&<ConcertVenue game={game} initialPhase={required==='ending'?'city':'lobby'} equipped={slot?.outfit??defaultOutfit}
+    onFinish={(week:number,plan:ConcertPlan,engagement:number)=>store.update(s=>{
+     const paid=finishConcert(s,week,plan,engagement)
+     const run=paid.run
+     if(paid!==s&&run?.phase==='ending'&&!run.studyOnly&&!unitCovered(run)&&outcome(s)==='failed'&&outcome(paid)!=='failed'){
+      return {...paid,run:{...run,phase:'decision'}}
+     }
+     return paid
+    },false)} onExit={()=>required==='ending'?close():open('city')}/>}
    {panel==='wardrobe'&&game&&hasWardrobe(game)&&<Wardrobe equipped={slot?.outfit??defaultOutfit} onEquip={outfit=>{store.equip(outfit);play()}}/>}
-   {panel==='new'&&<><div className="card company"><span className="location-icon"><Icon name="shirt" size={24}/></span><div><h3>{mode==='sandbox'?'Independent studio':'Yeezy'}</h3><p>{mode==='sandbox'?'Name your footwear business and choose how to grow it.':'Footwear and apparel · Fictional alternative-history studio'}</p></div></div>
-    {mode==='sandbox'&&<label className="field">Company name<input value={name} maxLength={40} onChange={e=>setName(e.target.value)} placeholder="Your studio name"/></label>}
+   {panel==='new'&&<><div className="card company"><span className="location-icon"><Icon name="shirt" size={24}/></span><div><h3>{mode==='sandbox'?'Independent studio':brand}</h3><p>{mode==='sandbox'?'Name your footwear business and choose how to grow it.':'Footwear and apparel · Fictional alternative-history studio'}</p></div></div>
+    {mode!=='sandbox'&&path!=='plus'&&<label className="field">Company<select value={brand} onChange={event=>setBrand(event.target.value)}>
+     <option>Yeezy</option><option>Labubu</option><option>Pokémon Cards</option></select></label>}
+    {path==='endless'&&<p>Finish both units, then keep trading and expand to five stores from the ending.</p>}
+    {path==='recovery'&&<p>Start with $900 in cash, $2,200 in debt, limited stock and low morale.</p>}
+    {(mode==='sandbox'||path==='plus')&&<label className="field">Company name<input value={name} maxLength={40} onChange={e=>setName(e.target.value)} placeholder="Your studio name"/></label>}
     <label className="field">Difficulty<select value={difficulty} onChange={e=>setDifficulty(e.target.value as Difficulty)}><option>Learning</option><option>Standard</option><option>Expert</option></select></label>
     <p className="muted">{difficulty==='Learning'?'Lower overhead, optional hints and unlimited undo.':difficulty==='Standard'?'Higher overhead and one action of undo.':'Stronger competition and no undo.'}</p>
     <label className="field">Save slot<select value={slotIndex} onChange={e=>{setSlotIndex(+e.target.value);setConfirm(false)}}>{store.slots.map((s,i)=><option key={i} value={i}>Slot {i+1} · {s?s.game.name:'Empty'}</option>)}</select></label>
-    <button className="gold" onClick={()=>{if(store.slots[slotIndex]&&!confirm){setConfirm(true);return}store.start(slotIndex,mode,difficulty,mode==='sandbox'?name:'Yeezy');resetView();close()}}>{confirm?'Replace career in this slot':'Open the studio'}</button></>}
+    <button className="gold" onClick={()=>{if(store.slots[slotIndex]&&!confirm){setConfirm(true);return}if(path==='plus'&&game){store.import(slotIndex,newGamePlus(game,difficulty,name||game.name),slot?.outfit)}
+    else if(path&&path!=='plus'){store.import(slotIndex,startPath(path,difficulty,brand))}
+    else store.start(slotIndex,mode,difficulty,mode==='sandbox'?name:brand);resetView();if(mode==='sandbox')close();else open('opening')}}>{confirm?'Replace career in this slot':'Open the studio'}</button></>}
    {panel==='saves'&&<><div className="cards">{store.slots.map((s,i)=>s?<button key={i} className="save-row" onClick={()=>{store.open(i);resetView();close()}}><Icon name="save"/><span><strong>{s.game.name}</strong><small>Slot {i+1} · Week {s.game.week} · {s.game.difficulty}</small></span><b>{money(s.game.cash)}</b></button>:<div className="card muted" key={i}>Slot {i+1} · Empty</div>)}</div>
     <label className="field">Import a save into an empty slot<input type="file" accept=".json,application/json" onChange={e=>{const f=e.target.files?.[0];if(f)void importGame(f)}}/></label></>}
    {panel==='credits'&&<><p>Business Empire is an unofficial educational simulation. Brand names identify the playable scenario. The studio, characters, dialogue, artwork and financial data are fictional. No brand endorsement is implied.</p><p>Business concepts are adapted from the supplied classroom materials. The 3D models and synthesized soundtrack were created for this project.</p></>}
@@ -214,7 +267,7 @@ function App({openParty}:{openParty:()=>void}){
     {game&&<label className="field">Camera vertical offset<input type="range" min="-.8" max=".8" step=".1" value={pan} onChange={e=>setPan(+e.target.value)}/></label>}
     <div className="inline settings-actions"><button onClick={()=>{const action=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();if(action)void action.catch(()=>setMessage('Fullscreen is unavailable in this browser.'));else setMessage('Fullscreen is unavailable in this browser.')}}>Toggle fullscreen</button>{game&&<><button onClick={exportGame}>Export save</button><button onClick={goHome}>Main menu</button></>}</div></>}
    {panel==='library'&&<><button className="gold" onClick={()=>open('glossary')}>Keywords &amp; Definitions</button><h3>Business Encyclopedia</h3><Library/></>}
-   {panel==='glossary'&&<Glossary/>}
+   {panel==='glossary'&&<Glossary business={game?.name}/>}
    {panel==='stats'&&(game?<><div className="metrics"><Metric label="Topics encountered" value={String(Object.keys(game.mastery).length)}/><Metric label="Recorded applications" value={String(Object.values(game.mastery).reduce((n,m)=>n+m.applied,0))}/><Metric label="Case study" value={run?.cases[run.unit]||game.frq?'Submitted':'Open'}/></div>
     <p>Application records track choices with evidence of the targeted concept. Use the case study to explain your reasoning in your own words.</p>
     <div className="statement">{Object.entries(game.mastery).map(([id,m])=><div key={id}><span>{id} · {topics[id as Topic][0]}</span><strong>{m.applied} / {m.attempts} applied</strong></div>)}</div>{game.learning&&<section className="card"><h3>Concepts to reinforce</h3>
@@ -233,7 +286,7 @@ function App({openParty}:{openParty:()=>void}){
    {game&&panel==='feedback'&&last&&decisionReview&&<DecisionFeedback id={decisionReview.id} choice={decisionReview.choice} game={game} row={last} order={run?permute([0,1,2,3],decisionReview.id+game.week):undefined} canUndo={Boolean(slot?.undo.length)}
     onContinue={()=>store.update(run?acknowledge:continueDecision,false)}
     onUndo={()=>{store.undo();open('objective')}}/>}
-   {game&&panel==='practice'&&practice&&<ConceptPractice id={practice} response={game.learning?.reviews[practice]?.response}
+   {game&&panel==='practice'&&practice&&<ConceptPractice business={game.name} id={practice} response={game.learning?.reviews[practice]?.response}
     onAnswer={answer=>store.update(s=>answerPractice(s,practice,answer),false)}
     onContinue={()=>store.update(s=>completePractice(s,practice),false)}/>}
    {game&&panel==='feedback'&&last&&!decisionReview&&<><div className="metrics"><Metric label="Pairs sold" value={String(last.sold)}/><Metric label="Net profit" value={money(last.profit)} good={last.profit>=0}/><Metric label="Cash change" value={money(last.endCash-last.startCash)}/></div>
@@ -241,25 +294,37 @@ function App({openParty}:{openParty:()=>void}){
     {previous&&<><article className="card"><h3>{topics[previous.topic][0]}</h3><p>{topics[previous.topic][2]}</p></article><details><summary>Compare the four strategies</summary>{previous.choices.map(c=><p key={c.label}><strong>{c.label}</strong> · {c.note}</p>)}</details></>}
     <div className="inline settings-actions"><button className="gold" onClick={close}>Back to the studio</button><button onClick={()=>{store.undo();open('objective')}} disabled={!slot?.undo.length||!previous}>Try another choice</button></div></>}
    {game&&panel==='shop'&&<><p>Choose an item, then select an open tile in the studio. Payment happens when you place it.</p><div className="cards">{(Object.keys(furniture) as ItemKind[]).map(kind=>{const f=furniture[kind];return <button className="shop-row" key={kind} disabled={game.cash<f.cost} onClick={()=>{setPlacement({kind,turn:0});close()}}><span className="item-icon" style={{color:f.color}}><Icon name={kind==='plant'?'sun':kind==='shelf'?'stack':'cube'}/></span><span><strong>{f.name}</strong><small>{f.benefit}</small></span><b>{money(f.cost)}</b></button>})}</div></>}
-   {game&&panel==='inventory'&&<><div className="metrics"><Metric label="Pairs in stock" value={`${game.stock} / ${capacity(game)}`}/><Metric label="Inventory value" value={money(game.stock*unitCost)}/></div>
+   {game&&panel==='inventory'&&<><div className="metrics"><Metric label="Pairs in stock" value={`${game.stock} / ${capacity(game)}`}/><Metric label="Inventory value" value={money(Object.values(inventoryCosts(game,unitCost)).reduce((sum,cost)=>sum+cost,0))}/></div>
     <div className="inline finishes"><label>Wall paint <input type="color" value={game.wall} onChange={e=>{const wall=e.target.value;store.update(s=>({...s,wall}))}}/></label><label>Floor finish <input type="color" value={game.floor} onChange={e=>{const floor=e.target.value;store.update(s=>({...s,floor}))}}/></label></div>
     <h3>Equipment</h3><div className="cards">{game.items.map(i=><button key={i.id} className="shop-row" onClick={()=>{setPlacement({kind:i.kind,id:i.id,turn:i.turn});close()}}><Icon name="cube"/><span>{furniture[i.kind].name}</span><b>{i.stored?'Place':'Move'}</b></button>)}{!game.items.length&&<p>Equipment you buy will appear here.</p>}</div>
     {!game.expanded&&<button disabled={level(game)<2||game.cash<2800} onClick={()=>store.update(s=>({...s,expanded:true,cash:s.cash-2800}))}>Expand studio · $2,800 · Level 2</button>}</>}
    {game&&panel==='finance'&&<Reports game={game}/>}
    {game&&panel==='marketing'&&<Marketing game={game}/>}
-   {game&&panel==='team'&&<><p>Maya handles product design, Ira coordinates sourcing, and Nico runs marketing. Production assistants each add capacity for 14 pairs per week.</p><div className="metrics"><Metric label="Production assistants" value={String(game.staff)}/><Metric label="Weekly payroll" value={money(game.staff*225)}/><Metric label="Stitch stations" value={String(count(game,'machine'))}/></div><div className="inline settings-actions"><button disabled={game.staff>=4||game.cash<600} onClick={()=>store.update(s=>({...s,staff:s.staff+1,cash:s.cash-600}))}>Hire assistant · $600</button><button disabled={!game.staff} onClick={()=>store.update(s=>({...s,staff:s.staff-1,morale:Math.max(0,s.morale-5)}))}>Reduce payroll</button></div></>}
+   {game&&panel==='team'&&<TeamOffice game={game} onUpdate={update=>store.update(update)}/>}
+   {game&&panel==='phone'&&<SocialFeed game={game} onUpdate={update=>store.update(update)} onAds={()=>open('computer')}/>}
    {game&&panel==='frq'&&<CaseStudy key={run?.unit??'sandbox'} game={game} unit={run?.unit??'2'} required={run?.phase==='case'}
     onSave={answer=>store.update(s=>run?submitCase(s,answer):{...s,frq:answer},false)}
-    onContinue={score=>store.update(s=>leaveCase(s,score),false)}/>}
-   {game&&panel==='study'&&questions.length>0&&<StudyDesk questions={questions} onRecord={(q,i)=>store.update(s=>studyChoice(s,q,i),false)}/>}
-   {game&&panel==='computer'&&<BusinessOS game={game} scene={scene??undefined} onUpdate={f=>store.update(s=>({...s,office:f(officeOf(s))}))} onBrief={()=>{setComputerFocus(false);objective()}} onSound={play}/>}
+    onContinue={(score,marked)=>store.update(s=>leaveCase(s,score,marked),false)}/>}
+   {game&&panel==='study'&&questions.length>0&&<StudyDesk business={game.name} questions={questions} onRecord={(q,i)=>store.update(s=>studyChoice(s,q,i),false)}/>}
+   {game&&panel==='opening'&&<>
+    <BusinessCinematic ending="average" brand={game.name} opening/>
+    <article className="card"><h3>Your first shop</h3><p>Your starting capital is {money(game.cash)}. The lease gives you room for an opening run of {game.stock} units.</p>
+    <p><strong>Maya</strong> · “Let’s see what customers will actually buy. I left your first brief on the office computer.”</p></article>
+    <button className="gold" onClick={close}>Open for business</button>
+   </>}
+   {game&&panel==='computer'&&<BusinessOS game={game} scene={scene??undefined} onUpdate={f=>store.update(s=>({...s,office:f(officeOf(s))}))} onBusinessUpdate={update=>store.update(update)} onBrief={()=>{setComputerFocus(false);objective()}} onSound={play}/>}
    {game&&run&&panel==='weekly'&&<WeeklyReview game={game} onNext={()=>{setFinalTab('summary');store.update(nextWeek,false);close()}}/>}
    {game&&run&&panel==='ending'&&<>
-    {finalTab==='summary'&&<><BusinessCinematic ending={outcome(game)} brand={game.name}/><div className="cinematic-caption"><strong>{game.name}</strong><span>{money(valuation(game))} valuation</span></div></>}
+    {finalTab==='summary'&&<><BusinessCinematic ending={outcome(game)} brand={game.name} showcase={businessStage(game)===5}/><div className="cinematic-caption"><strong>{game.name} · {businessStage(game)===5?'Exceptional growth':recovered(game)?'Recovered business':stageNames[businessStage(game)-1]}</strong><span>{money(valuation(game))} valuation</span></div></>}
     <FinalSummary game={game} tab={finalTab}/>
     <div className="inline settings-actions">
      {game.mode==='career'&&run.unit==='1'&&(outcome(game)!=='failed'||run.studyOnly)&&<button className="gold" onClick={()=>{store.update(nextUnit,false);setFinalTab('summary');close()}}>Continue to Next Unit</button>}
      {outcome(game)==='failed'&&!run.studyOnly&&(studyProgress(game).completion<100||game.mode==='career'&&run.unit==='1')&&<button className="gold" onClick={()=>{store.update(beginStudyOnly,false);close()}}>Continue in Study Mode</button>}
+     {run.unit==='2'&&hasGraduated(game)&&<>
+      {outcome(game)!=='failed'&&<button className="gold" onClick={()=>{store.update(startEndless,false);close()}}>Continue in Endless Mode</button>}
+      <button onClick={()=>start('career','plus')}>Start New Game Plus</button>
+     </>}
+     {hasWardrobe(game)&&outcome(game)==='failed'&&<button onClick={()=>open('concert')}>Visit The Underpass</button>}
      {finalTab!=='summary'&&<button onClick={()=>setFinalTab('summary')}>Business Summary</button>}
      <button onClick={()=>setFinalTab('decisions')}>Review My Decisions</button><button onClick={()=>setFinalTab('weak')}>Revise Weak Topics</button>
      <button onClick={()=>start(run.unit==='1'?'unit1':'unit2')}>Replay Unit</button><button onClick={goHome}>Return to Main Menu</button>

@@ -1,16 +1,16 @@
 import { entries, formulas, type Entry, type Formula } from './glossary/data.ts'
 
 export type GlossaryTarget = Entry | Formula
-export type KeywordExplanation = { entry: GlossaryTarget; application: string }
+export type KeywordExplanation = { entry: GlossaryTarget; application?: string }
 const byTerm = new Map(entries.map(entry=>[entry.term,entry]))
 const byFormula = new Map(formulas.map(entry=>[entry.name,entry]))
 
-function lookup(map:Map<string,GlossaryTarget>,name:string,application:string):KeywordExplanation{
+function lookup(map:Map<string,GlossaryTarget>,name:string,application?:string):KeywordExplanation{
  const entry=map.get(name)
  if(!entry)throw new Error(`Missing glossary entry for ${name}`)
  return {entry,application}
 }
-export const explainKeyword=(term:string,application:string)=>lookup(byTerm,term,application)
+export const explainKeyword=(term:string,application?:string)=>lookup(byTerm,term,application)
 export const explainFormula=(name:string,application:string)=>lookup(byFormula,name,application)
 
 const scenarioTerms:Record<string,[string,string][]>={

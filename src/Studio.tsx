@@ -1,3 +1,4 @@
+import { businessStage } from './business-story'
 import { YeezyFounder } from './YeezyFounder'
 import { hasWardrobe, type Outfit } from './outfits'
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
@@ -52,6 +53,10 @@ function Equipment({kind}:{kind:ItemKind}){
   case 'machine':return <><Table width={.9}/><Stitch p={[0,.9,0]}/></>
   case 'plant':return <Plant p={[0,0,0]}/>
   case 'lamp':return <Lamp/>
+  case 'register':return <><Table width={.75}/><Box p={[0,.94,0]} s={[.38,.16,.31]} c="#334b46"/><Box p={[0,1.032,-.055]} s={[.30,.04,.10]} c="#adcc9d" glow/></>
+  case 'sign':return <><Box p={[0,.5,0]} s={[.09,1,.14]} c="#57413b"/><Box p={[0,1.03,0]} s={[.85,.36,.16]} c="#d3a36f"/><Box p={[0,1.04,.09]} s={[.70,.07,.01]} c="#f4da9e" glow/></>
+  case 'workbench':return <><Table width={.9}/><Box p={[0,.92,0]} s={[.34,.10,.24]} c="#596c61"/><Box p={[.27,.97,-.05]} s={[.10,.23,.13]} c="#a49071"/></>
+  case 'storage':return <><Box p={[0,.67,0]} s={[.83,1.34,.50]} c="#87664e"/>{[.25,.65,1.04].map(y=><Box key={y} p={[0,y,.265]} s={[.25,.045,.035]} c="#d0ab77"/>)}</>
   case 'research':return <><Table width={.94}/><Monitor p={[0,.88,-.08]}/></>
  }
 }
@@ -100,7 +105,7 @@ function Floor({w,color}:{w:number;color:string}){
  <mesh position={[0,.002,0]} rotation={[-Math.PI/2,0,0]} receiveShadow><planeGeometry args={[w,6]}/><meshStandardMaterial map={tex}/></mesh></>
 }
 const colors=['#b88968','#d8bc8c','#918672','#78897b','#817367']
-function Room({game,goal,placing,onPlace,onPick,board,angle,outfit,rackHover,onRackHover,onWardrobe,onComputer}:{game:Career;onComputer?:()=>void;angle:number;outfit?:Outfit;rackHover:boolean;onRackHover:(hover:boolean)=>void;onWardrobe:()=>void;goal:()=>void;placing:{kind:ItemKind;id?:number;turn:number}|null;onPlace:(x:number,z:number)=>void;onPick:(i:Item)=>void;board:boolean}){
+function Room({game,goal,placing,onPlace,onPick,board,angle,outfit,rackHover,onRackHover,onWardrobe,onComputer,onManage}:{game:Career;onManage?:(area:'finance'|'inventory'|'team'|'marketing'|'music'|'trophies')=>void;onComputer?:()=>void;angle:number;outfit?:Outfit;rackHover:boolean;onRackHover:(hover:boolean)=>void;onWardrobe:()=>void;goal:()=>void;placing:{kind:ItemKind;id?:number;turn:number}|null;onPlace:(x:number,z:number)=>void;onPick:(i:Item)=>void;board:boolean}){
  const w=game.expanded?9:7
  const view=((angle%4)+4)%4
  const back=view===0||view===3
@@ -192,20 +197,39 @@ function Room({game,goal,placing,onPlace,onPick,board,angle,outfit,rackHover,onR
   <Box p={[0,1.45,0]} s={[1.47,.065,.065]} c={rackLit?'#e0aa6c':steel} glow={rackLit}/>
   {colors.map((c,i)=><group key={c} position={[-.51+i*.245,1.1,0]}><Box p={[0,.25,0]} s={[.03,.17,.05]} c="#c1aa84"/><Box p={[0,0,0]} s={[.14,.43,.36]} c={c}/><Box p={[0,.064,.18]} s={[.13,.25,.12]} c={c}/><Box p={[.074,.12,0]} s={[.006,.03,.12]} c="#d3c3a2"/></group>)}
  </group>
- <Carton p={[xx(0),0,1.68]} size={.68}/><Carton p={[xx(0)+.10,.49,1.65]} size={.46}/><Carton p={[xx(1)-.14,0,1.53]} size={.52}/>
+ <Clickable action={!board&&!placing&&onManage?()=>onManage('inventory'):undefined}><group name="Inventory storage">
+  <Carton p={[xx(0),0,1.68]} size={.68}/>{game.stock>20&&<Carton p={[xx(0)+.10,.49,1.65]} size={.46}/>}
+  {game.stock>40&&<Carton p={[xx(1)-.14,0,1.53]} size={.52}/>}
+ </group></Clickable>
+ <Clickable action={!board&&!placing&&onManage?()=>onManage('finance'):undefined}><group name="Cash register" position={[xx(2)+.35,.88,zz(0)+.30]}>
+  <Box p={[0,.06,0]} s={[.31,.12,.22]} c="#283d38"/><Box p={[0,.13,-.045]} s={[.22,.04,.08]} c="#8ba991" glow/>
+ </group></Clickable>
+ {businessStage(game)>=2&&<Box p={[xx(5),2.03,-3.01]} s={[1.56,.29,.06]} c={businessStage(game)>=4?'#e9b573':'#adbca4'} glow/>}
+ {Array.from({length:businessStage(game)-1},(_,i)=><Character key={i} p={[xx(6)-i*.55,0,2.35-i%2*.43]} jacket={['#945f51','#8d8a61','#627b89','#8a7085'][i]} skin="#a87357" hair="#352a27" walking seed={i}/>)}
  <group position={[xx(6),0,.98]} rotation={[0,-Math.PI/2,0]}><Shelf/></group>
- <group position={[xx(3)+.37,.015,.75]}>
+ <Clickable action={!board&&!placing&&onManage?()=>onManage('marketing'):undefined}><group name="Marketing meeting table" position={[xx(3)+.37,.015,.75]}>
   <Box p={[0,0,0]} s={[2.62,.022,1.83]} c="#6b7160"/>
   {[-1,1].map(z=><Box key={z} p={[0,.014,z*.80]} s={[2.47,.01,.065]} c="#a5a07d"/>)}
   {[-1,1].map(x=><Box key={x} p={[x*1.17,.014,0]} s={[.065,.01,1.66]} c="#a5a07d"/>)}
   <Table width={1.55} depth={.92}/><Box p={[-.29,.886,.06]} s={[.38,.034,.39]} c="#dfc8a3"/><Box p={[-.28,.91,.05]} s={[.24,.018,.045]} c="#8a7860"/><Shoe p={[.33,.88,-.13]} r={.15}/><Shoe p={[.33,.88,.17]} c="#7b7971" r={.15}/>
- </group>
+ </group></Clickable>
+ <Clickable action={!board&&!placing&&onManage?()=>onManage('music'):undefined}><group name="Office record player" position={[xx(1),0,-2.45]}>
+  <Box p={[0,.37,0]} s={[.48,.74,.38]} c="#6b514a"/><Box p={[0,.78,0]} s={[.44,.10,.34]} c="#303737"/>
+  <mesh position={[0,.84,0]}><cylinderGeometry args={[.11,.11,.013,16]}/><meshStandardMaterial color="#221e28"/></mesh>
+  <Box p={[.14,.849,.03]} s={[.025,.015,.19]} c="#d0a97f"/>
+ </group></Clickable>
+ {game.expansion?.achievements?.length&&<Clickable action={!board&&!placing&&onManage?()=>onManage('trophies'):undefined}>
+  <group name="Trophy cabinet" position={[xx(7),0,-2.45]}><Box p={[0,.7,0]} s={[.53,1.4,.33]} c="#574840"/>
+  {game.expansion.achievements.slice(0,6).map((award,i)=><group key={award} position={[-.15+i%2*.28,.35+Math.floor(i/2)*.38,.22]}>
+   <Box p={[0,0,0]} s={[.12,.07,.10]} c="#987151"/><Box p={[0,.085,0]} s={[.075,.13,.06]} c="#e2ba77" glow/>
+  </group>)}</group>
+ </Clickable>}
  <Plant p={[xx(0),0,-2.57]}/>
  <Character p={[1.38,0,-1.47]} jacket="#b17657" skin="#bc8564" hair="#392e2b" action={goal} seed={1}/>
  <group ref={actor} position={pos}>
   {yeezy?<YeezyFounder walking={walking.current} atDesk={atDesk} outfit={outfit}/>:<Character p={[0,0,0]} jacket="#53685b" skin="#bf8c6b" hair="#352d2b" walking={walking.current}/>}
  </group>
- {game.staff>0&&<Character p={[xx(5),0,1.98]} jacket="#657e8e" skin="#865b47" hair="#262a27" action={goal}/>}
+ {game.staff>0&&<Character p={[xx(5),0,1.98]} jacket="#657e8e" skin="#865b47" hair="#262a27" action={!board&&!placing&&onManage?()=>onManage('team'):undefined}/>}
  {game.items.filter(i=>!i.stored&&i.id!==placing?.id).map(i=><Clickable key={i.id} action={placing?undefined:()=>onPick(i)}><group position={[xx(i.x),0,zz(i.z)]} rotation={[0,i.turn*Math.PI/2,0]}><Equipment kind={i.kind}/></group></Clickable>)}
  {placing&&hover&&canPlace(game,...hover,placing.id)&&<group position={[xx(hover[0]),.035,zz(hover[1])]} rotation={[0,placing.turn*Math.PI/2,0]}><Equipment kind={placing.kind}/></group>}
  {placing&&Array.from({length:w*6},(_,i)=>{
@@ -262,7 +286,7 @@ export function Studio({game,quality,night,zoom,angle,pan,computerFocus=false,..
  </Canvas>
 }
 
-function Storefront({ending,brand}:{ending:'successful'|'average'|'failed';brand:string}){
+function Storefront({ending,brand,opening=false,showcase=false,launchDay=false}:{ending:'successful'|'average'|'failed';brand:string;opening?:boolean;showcase?:boolean;launchDay?:boolean}){
  const {camera,size}=useThree()
  const light=useRef<import('three').AmbientLight>(null)
  const failed=ending==='failed',busy=ending==='successful'
@@ -295,8 +319,8 @@ function Storefront({ending,brand}:{ending:'successful'|'average'|'failed';brand
    {(busy||y<.8)&&[-.26,.26].map(z=>collectible?<Carton key={z} p={[z,.04,0]} size={.26}/>:<Shoe key={z} p={[z,.04,0]} c={y>.7?'#d1b28d':'#7d9291'}/>)}
   </group>))}
   {!failed&&<Character p={[2.16,0,-1]} jacket="#728d87" skin="#bb8665" hair="#2c2626"/>}
-  {!failed&&Array.from({length:busy?8:2},(_,i)=><Shopper key={i} i={i} many={busy}/>)}
-  {failed&&<Box p={[0,1.29,1.29]} s={[1.38,2.55,.08]} c="#42524c"/>}
+  {!failed&&!opening&&Array.from({length:showcase?12:busy?8:2},(_,i)=><Shopper key={i} i={i} many={busy}/>)}
+  {failed&&!launchDay&&<Box p={[0,1.29,1.29]} s={[1.38,2.55,.08]} c="#42524c"/>}
  </>
 }
 function Shopper({i,many}:{i:number;many:boolean}){
@@ -313,12 +337,12 @@ function Shopper({i,many}:{i:number;many:boolean}){
  })
  return <group ref={ref}><Character p={[0,0,0]} jacket={['#9c856a','#7e9290','#a8726e','#83866f'][i%4]} skin={i%2?'#a8765f':'#cb9474'} hair="#372d2a" walking seed={i}/><group ref={purchase} visible={false}><Carton p={[.29,.2,.15]} size={.25}/></group></group>
 }
-export function BusinessCinematic({ending,brand}:{ending:'successful'|'average'|'failed';brand:string}){
+export function BusinessCinematic({ending,brand,opening,showcase,launchDay}:{ending:'successful'|'average'|'failed';brand:string;opening?:boolean;showcase?:boolean;launchDay?:boolean}){
  return <section className={`business-cinematic cinematic-${ending}`} aria-label={`${ending} business storefront cinematic`}>
   <Canvas orthographic dpr={.85} gl={{antialias:false}} fallback={<p className="fallback">Storefront preview requires 3D rendering.</p>}>
    <color attach="background" args={[ending==='failed'?'#26352f':'#526961']}/>
-   <Storefront ending={ending} brand={brand}/>
+   <Storefront ending={ending} brand={brand} opening={opening} showcase={showcase} launchDay={launchDay}/>
   </Canvas>
-  <span className="cinematic-sign">{ending==='failed'?'CLOSED':brand.toUpperCase()}</span>
+  <span className="cinematic-sign">{ending==='failed'&&!launchDay?'CLOSED':brand.toUpperCase()}</span>
  </section>
 }

@@ -23,7 +23,7 @@ export const lessons:Record<string,Lesson> = {
   terms:['Customer pain point','Validation','Prototype','Minimum viable product'],
   source:'Topic 1.4 · How Do Business Ideas Originate? (student slides)',
   answers:[
-   best('The studio already has a prototype and a specific pain point to investigate. A small wear test observes the seam under real use, gathers feedback, and limits the capital at risk before the studio scales production.'),
+   best('Test the prototype with a small group. Wearing the shoe shows whether the seam causes pain, and making fewer pairs puts less money at risk.'),
    poor('A full run commits inventory before validating the fit. It can fill more early orders, but large sales numbers would still leave the studio without targeted evidence about the seam and could leave it holding flawed stock.'),
    fair('Preorders test whether people will commit to buying and reduce inventory exposure. A paid order signals demand, while a wear test gives more direct evidence about comfort after an hour.'),
    fair('A redesign can improve comfort if the team knows how to fix the seam. Paying for a redesign before testing assumes the seam is the source of the problem and delays evidence from wearers.'),
@@ -35,7 +35,7 @@ export const lessons:Record<string,Lesson> = {
   },
  },
  supplier:{
-  priority:'Keep orders moving this week while limiting exposure to another late shipment and preserving cash.',
+  priority:'Fill this week’s orders while protecting cash and reducing the risk of another late shipment.',
   terms:['Supply chain','Logistics','Lead time','Inventory management','Stockout'],
   source:'Topic 1.8 · Supply Chains (student slides)',
   answers:[
@@ -51,7 +51,7 @@ export const lessons:Record<string,Lesson> = {
   },
  },
  disclosure:{
-  priority:'Give buyers accurate information while keeping the launch viable and honoring the advertised specification.',
+  priority:'Tell buyers what they will receive and find a way to keep the launch going.',
   terms:['Business ethics','Transparency','External stakeholders','Customer trust'],
   source:'Topic 1.6 · Business Ethics (student slides)',
   answers:[
@@ -111,7 +111,7 @@ export const lessons:Record<string,Lesson> = {
   practice:{
    prompt:'A product page could add a sizing video or shorten checkout. The team needs to know whether the video alone raises completed orders. Which test isolates that effect?',
    options:['Add both changes on Monday and compare total sales with last month.','Ask the design team which page it thinks converts better.','Randomly show the same page with or without the video and compare order rates.'],
-   answer:2,why:'Random assignment and a single changed element make the conversion rates comparable. Running both changes together would combine their effects.',
+   answer:2,why:'Assign buyers randomly and change one thing. If both features change, you cannot tell which affected conversion.',
   },
  },
  promotion:{

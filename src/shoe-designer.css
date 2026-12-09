@@ -1,0 +1,9 @@
+.shoe-workbench { display:grid; grid-template-columns:minmax(170px,1fr) 1.2fr; gap:1rem; align-items:start; margin:.8rem 0; }
+.shoe-preview { image-rendering:pixelated; display:block; width:100%; aspect-ratio:124/64; border:1px solid #737868; }
+.shoe-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.35rem .65rem; }
+.shoe-fields .field { min-width:0; margin:0; }
+.shoe-fields input,.shoe-fields select { width:100%; min-width:0; }
+.shoe-cost { display:grid; gap:.25rem; }
+.shoe-cost div { display:flex; justify-content:space-between; gap:.5rem; }
+.shoe-cost dd { margin:0; color:#efd49f; font-weight:700; }
+@media(max-width:600px){.shoe-workbench{grid-template-columns:1fr}}

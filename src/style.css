@@ -261,3 +261,7 @@ summary{cursor:pointer;color:var(--gold)}
 .keyword-lookup{border:1px solid #657b64;background:#202f27;padding:.65rem;margin:.55rem 0 0}
 .keyword-lookup h4{margin:0 0 .35rem;color:#e1e9d4}
 .keyword-lookup small{display:block}
+
+.keyword-guide { display: grid; gap: .55rem; margin: .65rem 0; }
+.keyword-guide dt { font-weight: 700; }
+.keyword-guide dd { margin: .15rem 0 0; }

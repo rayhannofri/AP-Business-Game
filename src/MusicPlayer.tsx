@@ -110,6 +110,8 @@ export function MusicPlayer() {
  const [dragging, setDragging] = useState(false)
  const [palette, setPalette] = useState<{ art: string; color: string }>()
  const [shuffleSeed, setShuffleSeed] = useState(() => Math.floor(Math.random() * 2 ** 32))
+ const concertAudio = useRef(false)
+ const resumeAfterConcert = useRef(false)
  const audio = useRef<HTMLAudioElement>(null)
  const positionRef = useRef(prefs.position)
  const resumePosition = useRef(prefs.position)
@@ -125,6 +127,12 @@ export function MusicPlayer() {
   : visibleTracks
  const destination = prefs.playlists.find(item => item.id === playlistDestination) ?? prefs.playlists[0]
  const accent = palette && palette.art === track?.art ? palette.color : '#b7a588'
+
+ useEffect(()=>{
+  const open=()=>{setPrefs(current=>({...current,expanded:true}));setLibraryOpen(true)}
+  window.addEventListener('empire-open-music-library',open)
+  return ()=>window.removeEventListener('empire-open-music-library',open)
+ },[])
 
  useEffect(() => {
   const update = () => setDock(document.querySelector<HTMLElement>('dialog[open] [data-music-dock]') ?? document.querySelector<HTMLElement>('header [data-music-dock]'))
@@ -202,7 +210,26 @@ export function MusicPlayer() {
   media.src = track.src
  }, [track, prefs.track])
 
+ useEffect(() => {
+  const sync = (event: Event) => {
+   const active = (event as CustomEvent<boolean>).detail
+   const media = audio.current
+   if (!media || concertAudio.current === active) return
+   concertAudio.current = active
+   if (active) {
+    resumeAfterConcert.current = !media.paused
+    media.pause()
+   } else if (resumeAfterConcert.current) {
+    resumeAfterConcert.current = false
+    play(media)
+   }
+  }
+  window.addEventListener('empire-concert-audio', sync)
+  return () => window.removeEventListener('empire-concert-audio', sync)
+ }, [])
+
  function play(media: HTMLAudioElement) {
+  if (concertAudio.current) return
   void media.play().catch(error => {
    if (error.name !== 'AbortError') setStatus('This MP3 could not play. Try another track.')
   })
@@ -375,7 +402,7 @@ export function MusicPlayer() {
  return <>
   <audio ref={audio} preload="metadata"
    onPlaying={() => { setPlaying(true); setInternalMusicPlaying(true) }}
-   onPause={() => { setPlaying(false); setInternalMusicPlaying(false) }}
+   onPause={() => { setPlaying(false); if(!concertAudio.current)setInternalMusicPlaying(false) }}
    onEnded={() => { setPlaying(false); setInternalMusicPlaying(false); step(1, true) }}
    onTimeUpdate={event => {
     positionRef.current = event.currentTarget.currentTime

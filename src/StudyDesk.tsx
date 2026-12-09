@@ -3,7 +3,7 @@ import { topics } from './curriculum'
 import { KeywordFeedback } from './KeywordFeedback'
 import { questionKeywords, type Question } from './study'
 
-export function StudyDesk({questions,onRecord}:{questions:Question[];onRecord:(q:Question,choice:number)=>void}){
+export function StudyDesk({questions,onRecord,business}:{questions:Question[];business?:string;onRecord:(q:Question,choice:number)=>void}){
  const [selected,setSelected]=useState<number|null>(null)
  const q=questions[0]
  useEffect(()=>{
@@ -30,7 +30,7 @@ export function StudyDesk({questions,onRecord}:{questions:Question[];onRecord:(q
   <div className="choices">{q.choices.map((c,i)=><button key={c.label} disabled={selected!==null} onClick={()=>setSelected(i)}><span>{String.fromCharCode(65+i)}</span>{c.label}</button>)}</div>
   {choice&&<section className="answer-breakdown" aria-label="Answer explanations">
    <p role="status">{choice.correct?'Correct':'Best answer'} · <strong>{q.choices.find(c=>c.correct)?.label}</strong></p>
-   <KeywordFeedback key={q.id} keywords={questionKeywords(q)}/>
+   <KeywordFeedback key={q.id} keywords={questionKeywords(q)} business={business}/>
    {q.choices.map((c,i)=><article className={`card answer-card rating-${c.correct?'best':'poor'}`} key={c.label}><h3>{String.fromCharCode(65+i)}. {c.label}</h3><small>{c.correct?'Best answer':'Different concept or calculation'}{i===selected?' · Your choice':''}</small><p>{c.reason}</p></article>)}
    <small>{q.source}</small>
    <button className="gold" onClick={()=>{if(selected!==null)onRecord(q,selected);setSelected(null)}}>{questions.length>1?'Next Question':'Finish Review'}</button>
