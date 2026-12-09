@@ -1,3 +1,6 @@
+import { pianoDuet } from './underpass-art'
+import { ConcertRhythm, RhythmResults, saveRhythmHighScore } from './ConcertRhythm'
+import { difficulties, type Difficulty as RhythmDifficulty, type RhythmStats } from './rhythm'
 import { stadiumArt } from './stadium-art'
 import { useEffect, useRef, useState } from 'react'
 import { crowdApplause, setInternalMusicPlaying, tone } from './audio'
@@ -98,7 +101,17 @@ function VenueArt({phase,location,lighting,outfit,energy,cheers,beatClock,phaseT
    }
    const stageX=phase==='walk'?Math.floor(Math.min(1,t/2.7)*24)-24:0
    ctx!.save();ctx!.translate(stageX,0)
-   box(64,27,352,104,'#25172e');box(67,119,348,27,'#5b374e');box(71,120,343,4,lighting)
+   if(venueId==='underpass'&&phase==='walk'&&!reduced){
+    const focus=Math.min(1,Math.max(0,(t-1.45)/2.1))
+    const zoom=1.17-.17*focus
+    ctx!.translate(373-137*focus,81);ctx!.scale(zoom,zoom);ctx!.translate(-373+137*focus,-81)
+   }
+   if(venueId==='underpass'){
+    box(0,10,480,112,'#4d1b28')
+    for(let x=0;x<480;x+=15){box(x,10,4,111,'#2c141d');box(x+4,10,2,110,'#662332')}
+    box(28,119,424,27,'#58342d');box(33,119,414,4,'#dd9a62')
+   }else box(64,27,352,104,'#25172e');
+box(67,119,348,27,'#5b374e');box(71,120,343,4,lighting)
    if(venueId==='theater'){
     for(const x of [25,357]){box(x,44,101,39,'#141426');box(x+4,48,93,31,lighting)}
     for(let level=0;level<3;level++)for(let i=0;i<28;i++)box(i*18,10+level*8,3,2,'#af95c4')
@@ -112,13 +125,20 @@ function VenueArt({phase,location,lighting,outfit,energy,cheers,beatClock,phaseT
     box(x,20,18,7,'#6c5270')
     if(phase==='show'&&ctx){
      ctx.save();ctx.globalAlpha=.09+beat*.29
-     ctx.fillStyle=i%2?lighting:'#e898da'
+     ctx.fillStyle=venueId==='underpass'?(i%2?'#ffc47c':lighting):i%2?lighting:'#e898da'
      ctx.beginPath();ctx.moveTo(x,25);ctx.lineTo(x-55+Math.sin(t*1.6+i)*48,140);ctx.lineTo(x+60,140);ctx.closePath();ctx.fill();ctx.restore()
      box(x+4,26,10,4,lighting)
     }
    }
    box(252,91,2,26,'#b8a4b5');box(246,89,10,3,'#524764');box(248,116,10,2,'#a194aa')
-   figure(phase==='walk'?74+Math.min(1,t/2.7)*159:233,102,phase==='walk'||phase==='show'?t:0)
+   if(venueId==='underpass'){
+    if(phase==='walk'&&t>=1.15){
+     ctx!.fillStyle='#ffc77c44';ctx!.beginPath();ctx!.moveTo(376,13);ctx!.lineTo(336,121);ctx!.lineTo(440,121);ctx!.closePath();ctx!.fill()
+    }
+    pianoDuet(ctx!,t,beat,phase==='walk')
+    if(phase!=='walk'||t>=1.65)figure(phase==='walk'?78+Math.min(1,(t-1.65)/2)*155:233+Math.sin(t*.8)*28,102,phase==='walk'||phase==='show'?t:0)
+    box(189,125,25,7,'#221b22');box(306,125,25,7,'#221b22')
+   }else figure(phase==='walk'?74+Math.min(1,t/2.7)*159:233,102,phase==='walk'||phase==='show'?t:0)
    ctx!.restore()
    const skins=['#bd845f','#81523f','#d09a77','#a2614e']
    const shirts=['#795589','#ae506e','#61728e','#996a58','#3f6970']
@@ -138,7 +158,7 @@ function VenueArt({phase,location,lighting,outfit,energy,cheers,beatClock,phaseT
    if(effect==='fog'&&phase==='show'){
     for(let i=0;i<5;i++)box((i*119+t*16)%540-60,118+i*19,110,6,'#bda5dd42')
    }
-   if(phase==='walk')box(0,0,480,126,'#0a0913b8')
+   if(phase==='walk'&&(venueId!=='underpass'||t<1.15))box(0,0,480,126,'#0a0913b8')
   }
   frame=requestAnimationFrame(draw)
   return ()=>cancelAnimationFrame(frame)
@@ -192,14 +212,20 @@ export function ConcertVenue({venueId,game,equipped,onFinish,onExit,experience,o
  const [setlist,setSetlist]=useState<string[]>([(concertTracks.find(track=>track.id===openingId)??concertTracks[0])?.id].filter(Boolean))
  const [selected,setSelected]=useState('')
  const [outfit,setOutfit]=useState(equipped)
- const [lighting,setLighting]=useState<string>(venue.color)
+ const [lighting,setLighting]=useState<string>(venueId==='underpass'?'#ffb86f':venue.color)
  const [song,setSong]=useState(0)
+ const [rhythmPass,setRhythmPass]=useState(0)
  const [crowd,setCrowd]=useState(0)
- const [rhythm,setRhythm]=useState(false)
- const [reaction,setReaction]=useState('')
+ const [rhythm,setRhythm]=useState<RhythmDifficulty|'watch'>('watch')
+ const [offset,setOffset]=useState(()=>Number(localStorage.getItem('empire-rhythm-offset')??0)||0)
+ const [targetSize,setTargetSize]=useState(1)
+ const [reduceRhythm,setReduceRhythm]=useState(false)
+ const [hitVolume,setHitVolume]=useState(.4)
+ const [rhythmResults,setRhythmResults]=useState<Record<number,RhythmStats>>({})
+ const latestRhythm=useRef<RhythmStats|null>(null)
+ const between=useRef(false)
  const [error,setError]=useState('')
  const [ready,setReady]=useState(false)
- const [lastTap,setLastTap]=useState(-1000)
  const [paused,setPaused]=useState(false)
  const [speed,setSpeed]=useState(1)
  const elapsed=useRef(0)
@@ -214,10 +240,18 @@ export function ConcertVenue({venueId,game,equipped,onFinish,onExit,experience,o
  const activeSong=performance.current?.queue[song]
  const receipt=concertHistory(game).find(show=>show.week===performance.current?.week)
  const moveTo=(next:Phase)=>{elapsed.current=0;setPhase(next)}
+ const archiveRhythm=(saveBest:boolean)=>{
+  const stats=latestRhythm.current
+  if(!stats||!activeSong||rhythm==='watch')return
+  setRhythmResults(results=>({...results,[song]:stats}))
+  if(saveBest)saveRhythmHighScore(activeSong.id,rhythm,stats)
+  latestRhythm.current=null
+ }
  const settle=()=>{
   const show=performance.current
   if(!show||show.settled)return
   show.settled=true
+  archiveRhythm(false)
   player.current?.pause()
   setError('')
   const next=venueIds.find(id=>remainingEarnings(game,id)>0&&remainingEarnings(game,id)<=venue.netPay)
@@ -227,14 +261,22 @@ export function ConcertVenue({venueId,game,equipped,onFinish,onExit,experience,o
  }
  const advance=(skip=false)=>{
   if(performance.current?.settled)return
+  if(experience==='highlights'&&!skip&&song+1===(performance.current?.queue.length??0)){
+   const media=player.current
+   if(media){media.currentTime=0;setRhythmPass(value=>value+1);void media.play().catch(()=>setError('Tap Play track to resume the music.'))}
+   return
+  }
+  archiveRhythm(!skip&&experience==='full')
+  if(song+1<(performance.current?.queue.length??0)&&!skip){
+   between.current=true
+   moveTo('applause')
+   return
+  }
   if(song+1<(performance.current?.queue.length??0)){
    if(player.current)player.current.currentTime=0
    setSong(song+1);setError('')
   }
-  else if(experience==='highlights'&&!skip){
-   const media=player.current
-   if(media){media.currentTime=0;void media.play().catch(()=>setError('Tap Play track to resume the music.'))}
-  }else{
+  else{
    player.current?.pause()
    moveTo('applause')
   }
@@ -288,11 +330,14 @@ export function ConcertVenue({venueId,game,equipped,onFinish,onExit,experience,o
    elapsed.current+=seconds
    montage.current+=seconds
    if(phase==='backstage'&&elapsed.current>=1.85)moveTo('walk')
-   else if(phase==='walk'&&elapsed.current>=3)moveTo('show')
+   else if(phase==='walk'&&elapsed.current>=(venueId==='underpass'?4:3))moveTo('show')
    else if(phase==='show'&&experience==='highlights'&&montage.current>=highlightsSeconds-1.5){
     player.current?.pause()
     moveTo('applause')
-   }else if(phase==='applause'&&elapsed.current>=1.5)settle()
+   }else if(phase==='applause'&&elapsed.current>=1.5){
+    if(between.current){between.current=false;if(player.current)player.current.currentTime=0;setSong(value=>value+1);moveTo('show')}
+    else settle()
+   }
    else frame=requestAnimationFrame(tick)
   }
   frame=requestAnimationFrame(tick)
@@ -338,23 +383,9 @@ export function ConcertVenue({venueId,game,equipped,onFinish,onExit,experience,o
    }catch{/* Normal media playback remains available when analysis is unsupported. */}
   }
   performance.current={week:game.week,plan:{tracks:queue.map(({id,title})=>({id,title:title.slice(0,200)})),outfit,lights:lighting,venue:venueId,effect},queue,settled:false}
-  setLastTap(-1000);setSong(0);setCrowd(0);setReaction('');setError('');setPaused(false);setSpeed(1);montage.current=0
+  between.current=false;latestRhythm.current=null;setRhythmResults({});setSong(0);setCrowd(0);setError('');setPaused(false);setSpeed(1);montage.current=0
   if(instant||experience==='instant')settle()
   else moveTo('backstage')
- }
-
- function reactToCrowd(tap:boolean){
-  const show=performance.current
-  const current=player.current
-  if(!show||!current||current.paused)return
-  const now=current.currentTime+song*10000
-  if(now-lastTap<.36)return
-  setLastTap(now)
-  const beat=Math.abs(current.currentTime/.5-Math.round(current.currentTime/.5))<.26
-  if(tap&&!beat){setReaction('A little off. Tap near the next pulse.');return}
-  setCrowd(value=>value+(tap?2:1))
-  setReaction(tap?'On the beat!':'The front row cheers back.')
-  tone(tap?660:300,effects*.065,.13)
  }
 
  return <div className="concert">
@@ -366,7 +397,11 @@ export function ConcertVenue({venueId,game,equipped,onFinish,onExit,experience,o
    <button onClick={()=>setPaused(value=>!value)}>{paused?'Resume':'Pause'}</button>
    <label>Concert volume <input type="range" min="0" max="1" step=".01" value={volume} onChange={event=>onVolume(+event.target.value)}/></label>
   </div>}
-  {phase!=='receipt'&&<VenueArt venueId={venueId} effect={effect} phase={phase} location={location} lighting={lighting} outfit={outfit} energy={measure} cheers={crowd} beatClock={()=>player.current?.currentTime??0} phaseTime={inShow?()=>elapsed.current:undefined}/>}
+  {phase!=='receipt'&&<div className="concert-stage"><VenueArt venueId={venueId} effect={effect} phase={phase} location={location} lighting={lighting} outfit={outfit} energy={()=>Math.min(1,measure()+(latestRhythm.current?.combo??0)*.012)} cheers={crowd} beatClock={()=>player.current?.currentTime??0} phaseTime={inShow?()=>elapsed.current:undefined}/>
+   {phase==='show'&&rhythm!=='watch'&&activeSong&&<ConcertRhythm key={song+':'+rhythmPass} song={activeSong} media={player} difficulty={rhythm}
+    offset={offset} size={targetSize} reduced={reduceRhythm} hitVolume={hitVolume}
+    onStats={stats=>{latestRhythm.current=stats;if(stats.combo>0&&stats.combo%5===0)setCrowd(value=>value+1)}}/>}
+  </div>}
   <audio ref={player} preload="none" onError={()=>setError('This track could not play. Try again or skip to the next track.')} onEnded={()=>{if(phase==='show'&&!paused)advance()}}/>
   {phase==='city'&&<div className="concert-actions">
    {streets.map((label,i)=><button key={label} aria-pressed={location===i} onClick={()=>setLocation(i)}>Walk to {label}</button>)}
@@ -395,7 +430,17 @@ export function ConcertVenue({venueId,game,equipped,onFinish,onExit,experience,o
      <label className="field">Lighting color<input type="color" value={lighting} onChange={event=>setLighting(event.target.value)}/></label>
      <label className="field">Performance outfit<select value={outfit} onChange={event=>setOutfit(event.target.value as Outfit)}>{outfitIds.map(id=><option value={id} key={id}>{outfits[id].era}</option>)}</select></label>
      <p>{outfits[outfit].description}</p>
-     <label><input type="checkbox" checked={rhythm} onChange={event=>setRhythm(event.target.checked)}/> Enable rhythm challenge</label>
+     <label className="field">Rhythm difficulty<select value={rhythm} onChange={event=>setRhythm(event.target.value as RhythmDifficulty|'watch')}>
+      <option value="watch">Watch Only</option>{Object.entries(difficulties).map(([id,item])=><option value={id} key={id}>{item.label}</option>)}
+     </select></label>
+     {rhythm!=='watch'&&<>
+      <label className="field">Audio latency offset ({offset} ms)<input type="range" min="-300" max="300" step="5" value={offset} onChange={event=>{
+       const value=+event.target.value;setOffset(value);try{localStorage.setItem('empire-rhythm-offset',String(value))}catch{}
+      }}/></label>
+      <label className="field">Target size<input type="range" min=".8" max="1.4" step=".1" value={targetSize} onChange={event=>setTargetSize(+event.target.value)}/></label>
+      <label className="field">Hit sound volume<input type="range" min="0" max="1" step=".1" value={hitVolume} onChange={event=>setHitVolume(+event.target.value)}/></label>
+      <label><input type="checkbox" checked={reduceRhythm} onChange={event=>setReduceRhythm(event.target.checked)}/> Reduce rhythm effects</label>
+     </>}
     </div>
     <button className="gold" disabled={!setlist.length||!canPerform(game,venueId)} onClick={()=>begin()}>{experience==='instant'?'Complete concert':experience==='highlights'?'Play highlights':'Go backstage'}</button>
     {experience!=='instant'&&<button disabled={!setlist.length||!canPerform(game,venueId)} onClick={()=>begin(true)}>Skip Concert and Collect Earnings</button>}
@@ -403,15 +448,14 @@ export function ConcertVenue({venueId,game,equipped,onFinish,onExit,experience,o
    <button onClick={()=>setPhase('city')}>Back to the street</button>
   </>}
   {phase==='backstage'&&<p role="status">Backstage · The crowd is taking its places.</p>}
-  {phase==='walk'&&<p role="status">Lights down. Walk to the mic.</p>}
+  {phase==='walk'&&<p role="status">{venueId==='underpass'?'John Legend takes his seat at the piano. Ye heads to the mic.':'Lights down. Walk to the mic.'}</p>}
   {phase==='show'&&<>
    <p>Now performing <strong>{activeSong?.title}</strong> · Track {song+1} of {performance.current?.queue.length}</p>
    <div className="concert-actions">
-    <button onClick={()=>reactToCrowd(false)}>Hype the crowd</button>
-    {rhythm&&<><button onClick={()=>reactToCrowd(true)}>Tap the beat</button></>}
+    <button onClick={()=>setCrowd(value=>value+1)}>Hype the crowd</button>
     {error&&!paused&&<><button onClick={()=>{void player.current?.play().then(()=>setError('')).catch(()=>setError('This track could not play. Try the next track.'))}}>Play track</button></>}
    </div>
-   <p role="status">{reaction||'Hype the crowd or tap along. Every completed show earns the same rewards.'}</p>
+
   </>}
   {error&&<p className="warning" role="status">{error}</p>}
   {phase==='applause'&&<p role="status">Encore! The room is cheering while {venue.manager} closes the till.</p>}
@@ -427,6 +471,7 @@ export function ConcertVenue({venueId,game,equipped,onFinish,onExit,experience,o
     {receipt&&<p>+{receipt.fans} fans · {receipt.merchandise} merchandise items · Artist reputation {receipt.reputation}/100</p>}
     <p>The concert adds cash for the business. Sneaker sales and concert income have separate records.</p>
    </article>
+   {Object.entries(rhythmResults).map(([track,stats])=><div key={track}><strong>{performance.current?.queue[Number(track)]?.title}</strong><RhythmResults stats={stats}/></div>)}
    <KeywordFeedback business={game.name} keywords={[
     explainKeyword('Revenue','The venue settlement adds a separate source of income alongside product sales. The amount shown is the net deposit.'),
     explainKeyword('Awareness','People who discover the artist at the show become familiar with the name. Awareness comes before interest or purchases.'),
