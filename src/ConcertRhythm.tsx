@@ -90,7 +90,8 @@ export function ConcertRhythm({song,media,difficulty,offset,size,reduced,hitVolu
  function release(){if(held.current)hit('MISS')}
  useEffect(()=>{
   const key=(event:KeyboardEvent)=>{
-   if(event.code!=='KeyF'||event.repeat||(event.target as Element)?.closest('input,textarea,select'))return
+   if(event.code!=='KeyJ'||event.repeat||event.altKey||event.ctrlKey||event.metaKey||
+    (event.type==='keydown'&&event.target instanceof Element&&event.target.closest('input,textarea,select,[contenteditable]')))return
    event.preventDefault()
    if(event.type==='keydown')press()
    else release()
@@ -106,7 +107,7 @@ export function ConcertRhythm({song,media,difficulty,offset,size,reduced,hitVolu
  }
  const [x,y]=note?position(note,now):[0,0]
  return <div ref={host} className={`rhythm-overlay${reduced?' rhythm-reduced':''}`}>
-  <div className="rhythm-hud">{status||`${stats.score.toLocaleString()} pts · ${stats.combo}× combo · ${rhythmAccuracy(stats).toFixed(1)}%`} <small>F to hit</small></div>
+  <div className="rhythm-hud">{status||`${stats.score.toLocaleString()} pts · ${stats.combo}× combo · ${rhythmAccuracy(stats).toFixed(1)}%`} <small>J to hit</small></div>
   {feedback&&<output key={index} className={'rhythm-feedback rhythm-'+feedback.toLowerCase()}>{feedback}</output>}
   {active&&note.kind==='slider'&&<span className="rhythm-path" style={{left:`${Math.min(note.x,note.x+(note.x>50?-18:18))}%`,top:`${y}%`}}/>}
   {active&&<button className="rhythm-note" aria-label={`${note.kind} note ${index+1}`}

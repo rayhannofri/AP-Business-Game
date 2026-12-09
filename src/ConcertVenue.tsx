@@ -3,7 +3,8 @@ import { ConcertRhythm, RhythmResults, saveRhythmHighScore } from './ConcertRhyt
 import { difficulties, type Difficulty as RhythmDifficulty, type RhythmStats } from './rhythm'
 import { stadiumArt } from './stadium-art'
 import { useEffect, useRef, useState } from 'react'
-import { crowdApplause, setInternalMusicPlaying, tone } from './audio'
+import { setInternalMusicPlaying } from './audio'
+import { createCrowdAudio, crowdActions, crowdCooldown, peakDuration, type CrowdAction, type CrowdVisual } from './concert-crowd'
 import { canPerform, concertExperiences, concertHistory, highlightsSeconds, musicCareer, remainingEarnings, venueIds, venueUnlocked, venues, type VenueId, type ConcertExperience, type ConcertPlan } from './concert'
 import type { Career } from './engine'
 import { KeywordFeedback } from './KeywordFeedback'
@@ -13,6 +14,8 @@ import { explainKeyword } from './question-keywords'
 import './concert.css'
 
 type Phase='city'|'lobby'|'backstage'|'walk'|'show'|'applause'|'receipt'
+const quietCrowd: CrowdVisual={strength:0,peak:false}
+const initialHype=16
 type Song={id:string;title:string;artist:string;src:string}
 const streets=['Studio','The Underpass']
 const openingId='heard-em-say-live'
@@ -26,13 +29,15 @@ const looks:Record<Outfit,[string,string,string]> = {
  heartbreak:['#85808c','#c4bdc9','#4f4a55'],donda:['#d43948','#8d1d36','#af293e'],
 }
 
-function VenueArt({phase,location,lighting,outfit,energy,cheers,beatClock,phaseTime,venueId,effect='standard'}:{venueId:VenueId;effect?:string;phase:Phase;location:number;lighting:string;outfit:Outfit;energy:()=>number;cheers:number;beatClock:()=>number;phaseTime?:()=>number}){
+function VenueArt({phase,location,lighting,outfit,energy,crowdVisual,beatClock,phaseTime,venueId,effect='standard'}:{venueId:VenueId;effect?:string;phase:Phase;location:number;lighting:string;outfit:Outfit;energy:()=>number;crowdVisual?:()=>CrowdVisual;beatClock:()=>number;phaseTime?:()=>number}){
  const venue=venues[venueId]
  const canvas=useRef<HTMLCanvasElement>(null)
  const meter=useRef(energy)
  meter.current=energy
  const animationClock=useRef(phaseTime)
  animationClock.current=phaseTime
+ const reaction=useRef(crowdVisual)
+ reaction.current=crowdVisual
  const clock=useRef(beatClock)
  clock.current=beatClock
  useEffect(()=>{
@@ -41,12 +46,18 @@ function VenueArt({phase,location,lighting,outfit,energy,cheers,beatClock,phaseT
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
   let frame=0, origin=window.performance.now(), last=0, walkX=41
   const box=(x:number,y:number,w:number,h:number,color:string)=>{ctx.fillStyle=color;ctx.fillRect(Math.round(x),Math.round(y),w,h)}
-  const figure=(x:number,y:number,time:number)=>{
+  const figure=(x:number,y:number,time:number,gesture?:CrowdAction)=>{
    const [coat,trim,pants]=looks[outfit]
    const pace=time?Math.round(Math.sin(time*13)*3):0
    box(x-9,y+15,20,3,'#110c19');box(x-5,y+6,5,10+pace,pants);box(x+2,y+6,5,10-pace,pants)
    box(x-7,y-7,16,15,coat);box(x-5,y-5,12,3,trim);box(x-9,y-4,3,9,coat);box(x+9,y-4,3,9,coat)
    box(x-5,y-17,12,11,outfit==='donda'?'#30242e':'#95583f');box(x-6,y-19,13,4,'#211820')
+   if(gesture==='hype'||gesture==='hands'){
+    box(x+8,y-13,5,13,coat);box(x+12,y-17,3,5,'#ba805f')
+    if(gesture==='hands'){box(x-12,y-13,5,13,coat);box(x-12,y-17,3,5,'#ba805f')}
+    else{box(x+14,y-19,8,2,'#b9a5b7');box(x+20,y-20,4,4,'#261e2c')}
+   }
+   if(gesture==='thanks')box(x-8,y-8,13,3,trim)
    if(outfit==='heartbreak'){box(x-5,y-14,12,3,'#20151d');box(x+4,y-4,3,3,'#ee5467')}
    if(outfit==='college')box(x-7,y-1,16,3,trim)
   }
@@ -55,10 +66,18 @@ function VenueArt({phase,location,lighting,outfit,energy,cheers,beatClock,phaseT
    if(now-last<33)return
    last=now
    const t=reduced?0:animationClock.current?.()??(now-origin)/1000
-   const beat=phase==='show'?meter.current():0
+   const cue=reaction.current?.()??quietCrowd
+   const energy=phase==='show'?meter.current():0
+   const beat=Math.min(1,energy+cue.strength*.7)
+   const phones=effect==='phones'||cue.action==='phones'
+   const camera=reduced?0:cue.strength
+   const gesture=cue.peak&&cue.action!=='hype'?'hands':cue.action
    box(0,0,480,244,'#171123')
    if((venueId==='globe'||venueId==='floating')&&['walk','show','applause'].includes(phase)){
-    stadiumArt(ctx!,venueId,t,beat,lighting,effect)
+    ctx!.save()
+    if(camera){ctx!.translate(240+Math.sin(t*10)*camera*2,122);ctx!.scale(1+camera*.035,1+camera*.035);ctx!.translate(-240,-122)}
+    stadiumArt(ctx!,venueId,t,beat,lighting,effect,cue,(x,y)=>figure(x,y,t,gesture))
+    ctx!.restore()
     return
    }
    if(phase==='city'){
@@ -101,6 +120,7 @@ function VenueArt({phase,location,lighting,outfit,energy,cheers,beatClock,phaseT
    }
    const stageX=phase==='walk'?Math.floor(Math.min(1,t/2.7)*24)-24:0
    ctx!.save();ctx!.translate(stageX,0)
+   if(camera){ctx!.translate(240+Math.sin(t*10)*camera*2,122);ctx!.scale(1+camera*.035,1+camera*.035);ctx!.translate(-240,-122)}
    if(venueId==='underpass'&&phase==='walk'&&!reduced){
     const focus=Math.min(1,Math.max(0,(t-1.45)/2.1))
     const zoom=1.17-.17*focus
@@ -124,8 +144,8 @@ box(67,119,348,27,'#5b374e');box(71,120,343,4,lighting)
     const x=93+i*59
     box(x,20,18,7,'#6c5270')
     if(phase==='show'&&ctx){
-     ctx.save();ctx.globalAlpha=.09+beat*.29
-     ctx.fillStyle=venueId==='underpass'?(i%2?'#ffc47c':lighting):i%2?lighting:'#e898da'
+     ctx.save();ctx.globalAlpha=.09+beat*.29+(cue.peak?.14:0)
+     ctx.fillStyle=cue.peak&&i%2?'#fff0b5':venueId==='underpass'?(i%2?'#ffc47c':lighting):i%2?lighting:'#e898da'
      ctx.beginPath();ctx.moveTo(x,25);ctx.lineTo(x-55+Math.sin(t*1.6+i)*48,140);ctx.lineTo(x+60,140);ctx.closePath();ctx.fill();ctx.restore()
      box(x+4,26,10,4,lighting)
     }
@@ -135,21 +155,24 @@ box(67,119,348,27,'#5b374e');box(71,120,343,4,lighting)
     if(phase==='walk'&&t>=1.15){
      ctx!.fillStyle='#ffc77c44';ctx!.beginPath();ctx!.moveTo(376,13);ctx!.lineTo(336,121);ctx!.lineTo(440,121);ctx!.closePath();ctx!.fill()
     }
-    pianoDuet(ctx!,t,beat,phase==='walk')
-    if(phase!=='walk'||t>=1.65)figure(phase==='walk'?78+Math.min(1,(t-1.65)/2)*155:233+Math.sin(t*.8)*28,102,phase==='walk'||phase==='show'?t:0)
+    pianoDuet(ctx!,t,beat,phase==='walk',cue.action==='hype'||cue.peak)
+    if(phase!=='walk'||t>=1.65)figure(phase==='walk'?78+Math.min(1,(t-1.65)/2)*155:233+Math.sin(t*.8)*28,gesture==='thanks'?105:102,phase==='walk'||phase==='show'?t:0,gesture)
     box(189,125,25,7,'#221b22');box(306,125,25,7,'#221b22')
-   }else figure(phase==='walk'?74+Math.min(1,t/2.7)*159:233,102,phase==='walk'||phase==='show'?t:0)
+   }else figure(phase==='walk'?74+Math.min(1,t/2.7)*159:233,gesture==='thanks'?105:102,phase==='walk'||phase==='show'?t:0,gesture)
    ctx!.restore()
    const skins=['#bd845f','#81523f','#d09a77','#a2614e']
    const shirts=['#795589','#ae506e','#61728e','#996a58','#3f6970']
    for(let row=0;row<(venueId==='underpass'?10:14);row++)for(let col=0;col<(venueId==='theater'?30:20);col++){
     const i=row*20+col,x=10+col*(venueId==='theater'?16:24)+(row%2)*7+(i*19)%5
     const dance=phase==='show'||phase==='applause'
-    const jump=dance?Math.round((Math.sin(t*7+i*1.7)+1)*(1+beat*3)):0
+    const jump=dance?Math.round((Math.sin(t*7+(cue.peak?row*.28:i*1.7))+1)*(1+beat*3+cue.strength*2)):0
     const y=139+row*(venueId==='underpass'?10:7)-jump
     box(x,y+5,13,7,shirts[(i*13)%5]);box(x+3,y,7,7,skins[(i*11)%4]);box(x+2,y,9,2,'#261c2a')
-    if(effect==='phones'&&(i+Math.floor(t*7))%13===0)box(x+10,y-2,2,2,'#d9eeff')
-    if(dance&&(i+Math.floor(t*3)+cheers)%7<2){box(x-1,y-3,2,10,skins[i%4]);box(x+13,y-2,2,9,skins[i%4])}
+    if(dance&&(i+Math.floor(t*3))%7<(cue.peak||cue.action==='hands'?6:cue.strength>.2?4:2)){
+     const clap=cue.action==='thanks'&&Math.floor(t*11+i)%2===0
+     box(clap?x+4:x-1,y-3,2,10,skins[i%4]);box(clap?x+6:x+13,y-2,2,9,skins[i%4])
+    }
+    if(phones&&i%5===0){box(x+8,y-7,7,6,'#739acf52');box(x+10,y-6,3,3,'#eff8ff')}
    }
    if(phase==='show'){
     const pulse=Math.max(0,1-(clock.current()%0.5)*6)
@@ -162,7 +185,7 @@ box(67,119,348,27,'#5b374e');box(71,120,343,4,lighting)
   }
   frame=requestAnimationFrame(draw)
   return ()=>cancelAnimationFrame(frame)
- },[phase,location,lighting,outfit,cheers,venue,venueId,effect])
+ },[phase,location,lighting,outfit,venue,venueId,effect])
  return <canvas className="concert-art" ref={canvas} width={480} height={244} role="img" aria-label={phase==='city'?`Animated exterior of ${venue.name}`:phase==='lobby'||phase==='backstage'?'Venue dressing room and merchandise counter':`Stage and animated crowd at ${venue.name}`}/>
 }
 
@@ -189,7 +212,7 @@ export function ConcertHistory({game}:{game:Career}){
   {upcoming&&<p>Next venue · {venues[upcoming].name} · {money(remainingEarnings(game,upcoming))} remaining</p>}
   {!!played.length&&<button onClick={()=>{setFrame(0);setMontage(value=>!value)}}>{montage?'Close career montage':'Play career montage'}</button>}
   {montage&&preview&&<section className="concert-milestone"><h4>{venues[preview].name}</h4>
-   <VenueArt key={preview} venueId={preview} phase="show" location={1} lighting={venues[preview].color} outfit={history.find(show=>show.venue===preview)!.outfit} energy={()=>.5} cheers={0} beatClock={()=>0}/>
+   <VenueArt key={preview} venueId={preview} phase="show" location={1} lighting={venues[preview].color} outfit={history.find(show=>show.venue===preview)!.outfit} energy={()=>.5} beatClock={()=>0}/>
    {frame<played.length-1&&<button onClick={()=>setFrame(value=>value+1)}>Next venue</button>}
   </section>}
   <details><summary>Venue progress</summary><ul>{venueIds.map(id=><li key={id}>{venues[id].name} · {venueUnlocked(game,id)?'Unlocked':money(remainingEarnings(game,id))+' remaining'}</li>)}</ul></details>
@@ -200,7 +223,7 @@ export function ConcertHistory({game}:{game:Career}){
  </section>
 }
 
-export function ConcertVenue({venueId,game,equipped,onFinish,onExit,experience,onExperience,volume,onVolume,effects,initialPhase='city'}:{venueId:VenueId;game:Career;equipped:Outfit;initialPhase?:'city'|'lobby';onFinish:(week:number,plan:ConcertPlan)=>void;onExit:()=>void;experience:ConcertExperience;onExperience:(value:ConcertExperience)=>void;volume:number;onVolume:(value:number)=>void;effects:number}){
+export function ConcertVenue({venueId,game,equipped,onFinish,onExit,experience,onExperience,volume,onVolume,crowdVolume,onCrowdVolume,ambience,onAmbience,initialPhase='city'}:{venueId:VenueId;game:Career;equipped:Outfit;initialPhase?:'city'|'lobby';onFinish:(week:number,plan:ConcertPlan)=>void;onExit:()=>void;experience:ConcertExperience;onExperience:(value:ConcertExperience)=>void;volume:number;onVolume:(value:number)=>void;crowdVolume:number;onCrowdVolume:(value:number)=>void;ambience:number;onAmbience:(value:number)=>void}){
  const venue=venues[venueId]
  const [effect,setEffect]=useState<ConcertPlan['effect']>('standard')
  const [milestone,setMilestone]=useState<VenueId>()
@@ -215,7 +238,18 @@ export function ConcertVenue({venueId,game,equipped,onFinish,onExit,experience,o
  const [lighting,setLighting]=useState<string>(venueId==='underpass'?'#ffb86f':venue.color)
  const [song,setSong]=useState(0)
  const [rhythmPass,setRhythmPass]=useState(0)
- const [crowd,setCrowd]=useState(0)
+ const [hype,setHype]=useState(initialHype)
+ const [cooling,setCooling]=useState(false)
+ const [crowdMessage,setCrowdMessage]=useState('')
+ const [atPeak,setAtPeak]=useState(false)
+ const crowdMeter=useRef(initialHype)
+ const crowdClock=useRef(0)
+ const cooldownUntil=useRef(0)
+ const peakUntil=useRef(0)
+ const actionCue=useRef<{action:CrowdAction;until:number}|null>(null)
+ const nextHighlight=useRef(0)
+ const averageEnergy=useRef(0)
+ const crowdAudio=useRef<ReturnType<typeof createCrowdAudio>|null>(null)
  const [rhythm,setRhythm]=useState<RhythmDifficulty|'watch'>('watch')
  const [offset,setOffset]=useState(()=>Number(localStorage.getItem('empire-rhythm-offset')??0)||0)
  const [targetSize,setTargetSize]=useState(1)
@@ -252,6 +286,8 @@ export function ConcertVenue({venueId,game,equipped,onFinish,onExit,experience,o
   if(!show||show.settled)return
   show.settled=true
   archiveRhythm(false)
+  crowdAudio.current?.stop()
+  actionCue.current=null
   player.current?.pause()
   setError('')
   const next=venueIds.find(id=>remainingEarnings(game,id)>0&&remainingEarnings(game,id)<=venue.netPay)
@@ -263,7 +299,7 @@ export function ConcertVenue({venueId,game,equipped,onFinish,onExit,experience,o
   if(performance.current?.settled)return
   if(experience==='highlights'&&!skip&&song+1===(performance.current?.queue.length??0)){
    const media=player.current
-   if(media){media.currentTime=0;setRhythmPass(value=>value+1);void media.play().catch(()=>setError('Tap Play track to resume the music.'))}
+   if(media){media.currentTime=0;nextHighlight.current=0;latestRhythm.current=null;setRhythmPass(value=>value+1);void media.play().catch(()=>setError('Tap Play track to resume the music.'))}
    return
   }
   archiveRhythm(!skip&&experience==='full')
@@ -274,6 +310,7 @@ export function ConcertVenue({venueId,game,equipped,onFinish,onExit,experience,o
   }
   if(song+1<(performance.current?.queue.length??0)){
    if(player.current)player.current.currentTime=0
+   nextHighlight.current=0
    setSong(song+1);setError('')
   }
   else{
@@ -317,7 +354,29 @@ export function ConcertVenue({venueId,game,equipped,onFinish,onExit,experience,o
    window.dispatchEvent(new CustomEvent('empire-concert-audio',{detail:false}))
   }
  },[inShow])
- useEffect(()=>()=>{void audioGraph.current?.context.close()},[])
+ useEffect(()=>()=>{crowdAudio.current?.stop();void audioGraph.current?.context.close()},[])
+ useEffect(()=>{
+  crowdAudio.current?.volumes(crowdVolume,ambience)
+ },[inShow,crowdVolume,ambience])
+ useEffect(()=>{
+  if(inShow&&!paused)crowdAudio.current?.startAmbience()
+  return ()=>crowdAudio.current?.stop()
+ },[inShow,paused])
+ useEffect(()=>{
+  if(phase==='applause'&&!paused&&crowdVolume>0)crowdAudio.current?.react('thanks')
+ },[phase,paused])
+ useEffect(()=>{
+  if(phase!=='show'||paused)return
+  const key=(event:KeyboardEvent)=>{
+   if(event.defaultPrevented||event.repeat||event.altKey||event.ctrlKey||event.metaKey||
+    (event.target instanceof Element&&event.target.closest('input,textarea,select,[contenteditable]')))return
+   if(event.code==='Space'&&event.target instanceof Element&&event.target.closest('button,summary,a'))return
+   const action=(Object.keys(crowdActions) as CrowdAction[]).find(id=>crowdActions[id].code===event.code)
+   if(action){event.preventDefault();interact(action)}
+  }
+  window.addEventListener('keydown',key)
+  return ()=>window.removeEventListener('keydown',key)
+ })
  useEffect(()=>{
   if(inShow)controls.current?.scrollIntoView({block:'nearest'})
  },[inShow])
@@ -329,23 +388,37 @@ export function ConcertVenue({venueId,game,equipped,onFinish,onExit,experience,o
    previous=now
    elapsed.current+=seconds
    montage.current+=seconds
+   if(phase==='show'){
+    crowdClock.current+=seconds/speed
+    const time=crowdClock.current
+    if(cooldownUntil.current&&time>=cooldownUntil.current){cooldownUntil.current=0;setCooling(false)}
+    if(peakUntil.current&&time>=peakUntil.current){
+     peakUntil.current=0;crowdMeter.current=60;setHype(60);setAtPeak(false);setCrowdMessage('')
+    }
+    const media=player.current
+    if(media&&!media.paused){
+     const power=measure()
+     averageEnergy.current+=(power-averageEnergy.current)*.04
+     if(media.currentTime>=nextHighlight.current&&power>Math.max(.24,averageEnergy.current*1.18)){
+      nextHighlight.current=media.currentTime+2.4
+      raiseHype(4)
+     }
+    }
+   }
    if(phase==='backstage'&&elapsed.current>=1.85)moveTo('walk')
    else if(phase==='walk'&&elapsed.current>=(venueId==='underpass'?4:3))moveTo('show')
    else if(phase==='show'&&experience==='highlights'&&montage.current>=highlightsSeconds-1.5){
     player.current?.pause()
     moveTo('applause')
    }else if(phase==='applause'&&elapsed.current>=1.5){
-    if(between.current){between.current=false;if(player.current)player.current.currentTime=0;setSong(value=>value+1);moveTo('show')}
+    if(between.current){between.current=false;if(player.current)player.current.currentTime=0;nextHighlight.current=0;setSong(value=>value+1);moveTo('show')}
     else settle()
    }
    else frame=requestAnimationFrame(tick)
   }
   frame=requestAnimationFrame(tick)
   return ()=>cancelAnimationFrame(frame)
- },[phase,inShow,paused,speed,experience])
- useEffect(()=>{
-  if(phase==='applause'&&!paused&&effects>0)return crowdApplause()
- },[phase,paused,effects])
+ },[phase,inShow,paused,speed,experience,crowdVolume])
  useEffect(()=>{
   const media=player.current
   if(!media)return
@@ -367,6 +440,36 @@ export function ConcertVenue({venueId,game,equipped,onFinish,onExit,experience,o
   return graph.bins.slice(1,12).reduce((sum,value)=>sum+value,0)/(11*255)
  }
 
+ function raiseHype(boost:number){
+  if(peakUntil.current)return false
+  const value=Math.min(100,crowdMeter.current+boost)
+  crowdMeter.current=value;setHype(value)
+  if(value<100)return false
+  peakUntil.current=crowdClock.current+peakDuration
+  setAtPeak(true);setCrowdMessage('The crowd is at full volume!')
+  if(crowdVolume>0)crowdAudio.current?.react('peak')
+  return true
+ }
+
+ function interact(action:CrowdAction){
+  if(phase!=='show'||paused||performance.current?.settled||cooldownUntil.current||peakUntil.current)return
+  const cue=crowdActions[action]
+  cooldownUntil.current=crowdClock.current+crowdCooldown
+  actionCue.current={action,until:crowdClock.current+cue.duration}
+  setCooling(true)
+  if(!raiseHype(cue.boost)){
+   setCrowdMessage(cue.response)
+   if(crowdVolume>0)crowdAudio.current?.react(action)
+  }
+ }
+
+ function visualCrowd():CrowdVisual{
+  const time=crowdClock.current
+  const cue=actionCue.current
+  const remaining=cue?cue.until-time:0
+  return {action:remaining>0?cue?.action:undefined,strength:Math.max(0,Math.min(1,Math.max(remaining,peakUntil.current-time))),peak:peakUntil.current>0}
+ }
+
  function begin(instant=false){
   if(!canPerform(game,venueId)||!setlist.length)return
   const queue=setlist.flatMap(id=>songs.filter(item=>item.id===id))
@@ -379,11 +482,14 @@ export function ConcertVenue({venueId,game,equipped,onFinish,onExit,experience,o
     analyser.fftSize=256
     context.createMediaElementSource(media).connect(analyser).connect(context.destination)
     audioGraph.current={context,analyser,bins:new Uint8Array(analyser.frequencyBinCount)}
+    crowdAudio.current=createCrowdAudio(context,venueId)
     void context.resume().catch(()=>{})
    }catch{/* Normal media playback remains available when analysis is unsupported. */}
   }
   performance.current={week:game.week,plan:{tracks:queue.map(({id,title})=>({id,title:title.slice(0,200)})),outfit,lights:lighting,venue:venueId,effect},queue,settled:false}
-  between.current=false;latestRhythm.current=null;setRhythmResults({});setSong(0);setCrowd(0);setError('');setPaused(false);setSpeed(1);montage.current=0
+  between.current=false;latestRhythm.current=null;setRhythmResults({});setSong(0);
+  crowdMeter.current=initialHype;crowdClock.current=0;cooldownUntil.current=0;peakUntil.current=0;actionCue.current=null;nextHighlight.current=0;averageEnergy.current=0
+  setHype(initialHype);setCooling(false);setAtPeak(false);setCrowdMessage('');setError('');setPaused(false);setSpeed(1);montage.current=0
   if(instant||experience==='instant')settle()
   else moveTo('backstage')
  }
@@ -395,12 +501,24 @@ export function ConcertVenue({venueId,game,equipped,onFinish,onExit,experience,o
    <button disabled={phase!=='show'} onClick={()=>advance(true)}>Skip Song</button>
    <button aria-pressed={speed>1} onClick={()=>setSpeed(value=>value===1?2:1)}>{speed>1?'Fast Forward · 2×':'Fast Forward'}</button>
    <button onClick={()=>setPaused(value=>!value)}>{paused?'Resume':'Pause'}</button>
-   <label>Concert volume <input type="range" min="0" max="1" step=".01" value={volume} onChange={event=>onVolume(+event.target.value)}/></label>
+   <label>Music volume <input type="range" min="0" max="1" step=".01" value={volume} onChange={event=>onVolume(+event.target.value)}/></label>
+   <label>Crowd volume <input type="range" min="0" max="1" step=".01" value={crowdVolume} onChange={event=>onCrowdVolume(+event.target.value)}/></label>
+   <label>Environment volume <input type="range" min="0" max="1" step=".01" value={ambience} onChange={event=>onAmbience(+event.target.value)}/></label>
   </div>}
-  {phase!=='receipt'&&<div className="concert-stage"><VenueArt venueId={venueId} effect={effect} phase={phase} location={location} lighting={lighting} outfit={outfit} energy={()=>Math.min(1,measure()+(latestRhythm.current?.combo??0)*.012)} cheers={crowd} beatClock={()=>player.current?.currentTime??0} phaseTime={inShow?()=>elapsed.current:undefined}/>
+  {phase==='show'&&<section className="concert-crowd" aria-label="Crowd interactions" data-peak={atPeak}>
+   <div className="concert-hype"><label htmlFor="concert-hype">Crowd excitement</label><meter id="concert-hype" min="0" max="100" value={hype}>{hype}%</meter><strong>{hype}%</strong></div>
+   <div className="concert-actions" role="group" aria-label="Crowd actions">
+    {(Object.keys(crowdActions) as CrowdAction[]).map(action=>{
+     const cue=crowdActions[action]
+     return <button key={action} aria-disabled={paused||cooling||atPeak} aria-keyshortcuts={cue.key} onClick={()=>interact(action)}>{cue.label} <kbd>{cue.key}</kbd></button>
+    })}
+   </div>
+   <div className="concert-crowd-response" role="status">{crowdMessage}</div>
+  </section>}
+  {phase!=='receipt'&&<div className="concert-stage"><VenueArt venueId={venueId} effect={effect} phase={phase} location={location} lighting={lighting} outfit={outfit} energy={()=>Math.min(1,measure()+(latestRhythm.current?.combo??0)*.012)} crowdVisual={inShow?visualCrowd:undefined} beatClock={()=>player.current?.currentTime??0} phaseTime={inShow?()=>elapsed.current:undefined}/>
    {phase==='show'&&rhythm!=='watch'&&activeSong&&<ConcertRhythm key={song+':'+rhythmPass} song={activeSong} media={player} difficulty={rhythm}
     offset={offset} size={targetSize} reduced={reduceRhythm} hitVolume={hitVolume}
-    onStats={stats=>{latestRhythm.current=stats;if(stats.combo>0&&stats.combo%5===0)setCrowd(value=>value+1)}}/>}
+    onStats={stats=>{const previous=latestRhythm.current?.combo??0;latestRhythm.current=stats;if(stats.combo>previous&&stats.combo%5===0)raiseHype(10)}}/>}
   </div>}
   <audio ref={player} preload="none" onError={()=>setError('This track could not play. Try again or skip to the next track.')} onEnded={()=>{if(phase==='show'&&!paused)advance()}}/>
   {phase==='city'&&<div className="concert-actions">
@@ -452,7 +570,6 @@ export function ConcertVenue({venueId,game,equipped,onFinish,onExit,experience,o
   {phase==='show'&&<>
    <p>Now performing <strong>{activeSong?.title}</strong> · Track {song+1} of {performance.current?.queue.length}</p>
    <div className="concert-actions">
-    <button onClick={()=>setCrowd(value=>value+1)}>Hype the crowd</button>
     {error&&!paused&&<><button onClick={()=>{void player.current?.play().then(()=>setError('')).catch(()=>setError('This track could not play. Try the next track.'))}}>Play track</button></>}
    </div>
 
@@ -464,7 +581,7 @@ export function ConcertVenue({venueId,game,equipped,onFinish,onExit,experience,o
     <p><strong>Message from {venues[milestone].manager}</strong> · We have a bigger stage waiting for you.</p>
     <h4>{venues[milestone].name} unlocked</h4>
     <p>{venues[milestone].capacity.toLocaleString()} capacity · {money(venues[milestone].netPay)} net per show</p>
-    {experience!=='instant'&&<VenueArt venueId={milestone} phase={previewStage?'show':'city'} location={1} lighting={venues[milestone].color} outfit={outfit} energy={()=>.5} cheers={0} beatClock={()=>0}/>}
+    {experience!=='instant'&&<VenueArt venueId={milestone} phase={previewStage?'show':'city'} location={1} lighting={venues[milestone].color} outfit={outfit} energy={()=>.5} beatClock={()=>0}/>}
     <button onClick={()=>setMilestone(undefined)}>Close preview</button>
    </section>}
    <article className="card concert-receipt"><h4>{receipt?`${money(receipt.netPay)} net deposited`:'No payout recorded'}</h4>

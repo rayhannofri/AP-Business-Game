@@ -30,3 +30,15 @@
 .concert-milestone h4{color:#ffdc9a}
 .concert-controls{position:sticky;top:0;z-index:2}
 .concert-plan>button:last-child{grid-column:1/-1}
+
+.concert-crowd{display:grid;gap:.45rem;padding:.55rem .65rem;background:#2c2035;border:1px solid #694a68}
+.concert-hype{display:flex;align-items:center;gap:.55rem;font-size:.86rem}
+.concert-hype meter{flex:1;min-width:40px;height:.75rem;accent-color:#f09ec9}
+.concert-hype meter::-webkit-meter-optimum-value{background:#e593bc}
+.concert-crowd[data-peak="true"]{border-color:#ffd591;box-shadow:inset 0 0 1rem #ffbb6135}
+.concert-crowd[data-peak="true"] meter::-webkit-meter-optimum-value{background:#ffd591}
+.concert-crowd .concert-actions{gap:.35rem}
+.concert-crowd button{padding:.36rem .55rem;min-height:36px}
+.concert-crowd button[aria-disabled="true"]{opacity:.64}
+.concert-crowd kbd{margin-inline-start:.15rem;padding:.08rem .24rem;color:#ffd9ea;background:#201623;border-radius:.2rem;font-size:.78em}
+.concert-crowd-response{min-height:1em;font-size:.82rem;color:#efbed5}

@@ -39,12 +39,13 @@ const percent=(n:number)=>`${n.toFixed(1)}%`
 const modeNames={career:'Full Career',unit1:'Unit 1 · Build a business',unit2:'Unit 2 · Grow a business',sandbox:'Custom Business'}
 type Panel='objective'|'shop'|'inventory'|'finance'|'marketing'|'team'|'library'|'stats'|'settings'|'credits'|'saves'|'new'|'feedback'|'frq'|'wardrobe'|'practice'|'glossary'|'weekly'|'ending'|'study'|'computer'|'opening'|'concert'|'city'|'exam'|'revision'|'trophies'|'phone'|'archive'
 type Placement={kind:ItemKind;turn:number;id?:number}
-const defaults={quality:true,night:false,music:.33,effects:.55,ambience:.22,concertExperience:'full' as ConcertExperience,concertVolume:.65}
+const defaults={quality:true,night:false,music:.33,effects:.55,ambience:.22,concertExperience:'full' as ConcertExperience,concertVolume:.65,concertCrowdVolume:.65}
 function settings(){
  try{
   const saved={...defaults,...JSON.parse(localStorage.getItem('empire-settings')??'{}')} as typeof defaults
   return {...saved,concertExperience:isConcertExperience(saved.concertExperience)?saved.concertExperience:defaults.concertExperience,
-   concertVolume:typeof saved.concertVolume==='number'&&Number.isFinite(saved.concertVolume)?Math.min(1,Math.max(0,saved.concertVolume)):defaults.concertVolume}
+   concertVolume:typeof saved.concertVolume==='number'&&Number.isFinite(saved.concertVolume)?Math.min(1,Math.max(0,saved.concertVolume)):defaults.concertVolume,
+   concertCrowdVolume:typeof saved.concertCrowdVolume==='number'&&Number.isFinite(saved.concertCrowdVolume)?Math.min(1,Math.max(0,saved.concertCrowdVolume)):defaults.concertCrowdVolume}
  }catch{return defaults}
 }
 function Modal({title,tag,onClose,children,locked=false,wide=false}:{title:string;tag?:string;onClose:()=>void;children:ReactNode;locked?:boolean;wide?:boolean}){
@@ -265,7 +266,9 @@ function App({openParty}:{openParty:()=>void}){
     }}/>}
    {panel==='concert'&&game&&hasWardrobe(game)&&<ConcertVenue key={concertVenue} venueId={concertVenue} game={game} initialPhase={required==='ending'?'city':'lobby'} equipped={slot?.outfit??defaultOutfit}
     experience={config.concertExperience} onExperience={value=>setConfig(c=>({...c,concertExperience:value}))}
-    volume={config.concertVolume} onVolume={value=>setConfig(c=>({...c,concertVolume:value}))} effects={config.effects}
+    volume={config.concertVolume} onVolume={value=>setConfig(c=>({...c,concertVolume:value}))}
+    crowdVolume={config.concertCrowdVolume} onCrowdVolume={value=>setConfig(c=>({...c,concertCrowdVolume:value}))}
+    ambience={config.ambience} onAmbience={value=>setConfig(c=>({...c,ambience:value}))}
     onFinish={(week:number,plan:ConcertPlan)=>store.update(s=>{
      const paid=finishConcert(s,week,plan)
      const run=paid.run

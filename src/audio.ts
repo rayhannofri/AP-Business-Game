@@ -110,27 +110,3 @@ export function soundtrack(){
   track.load()
  }
 }
-
-export function crowdApplause(){
- try{
-  context??=new AudioContext()
-  if(context.state==='suspended')void context.resume().catch(()=>{})
-  const buffer=context.createBuffer(1,Math.floor(context.sampleRate*1.35),context.sampleRate)
-  const samples=buffer.getChannelData(0)
-  let prior=0
-  for(let i=0;i<samples.length;i++){
-   const position=i/samples.length
-   const time=i/context.sampleRate
-   const clap=Math.max(0,Math.sin(time*48)+Math.sin(time*71)*.75)*.24
-   const noise=Math.random()*2-1
-   samples[i]=(noise-prior*.5)*clap*(1-position)**1.4
-   prior=noise
-  }
-  const source=context.createBufferSource(),volume=context.createGain()
-  source.buffer=buffer
-  volume.gain.value=.22
-  source.connect(volume).connect(context.destination)
-  source.start()
-  return ()=>{try{source.stop()}catch{/* The sound has already ended. */}}
- }catch{/* The stage remains playable in browsers without Web Audio. */}
-}
